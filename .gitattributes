@@ -1,0 +1,2 @@
+exp/kuramoto/data/* filter=lfs diff=lfs merge=lfs -text
+exp/kdv/data/kdv_dataset_176_t120.npz filter=lfs diff=lfs merge=lfs -text
