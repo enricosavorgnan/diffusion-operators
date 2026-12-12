@@ -1,6 +1,7 @@
 """Kuramoto-Sivashinsky implementation"""
 from src.models import *
-from src.solvers import FEM
+from src.solvers import FEM_1D
+from src.systems.abstract import System
 
 
 class KuramotoSystem(System):

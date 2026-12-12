@@ -5,12 +5,11 @@ import time
 
 class FEM_1D:
     def __init__(self,
-                 x0_range : tuple[float|int, float|int],
                  params : dict,
                  *args, **kwargs):
         self.params = params
 
-        self.x0_min, self.x0_max = x0_range
+        self.x0_min, self.x0_max = self.params["domain"]
         self.L = self.x0_max - self.x0_min
         self.number_points = self.params["number_points"]
         self.number_chunks = self.number_points-1
@@ -50,7 +49,7 @@ class FEM_1D:
     def assemble_matrices(self):
         """Compute and return the matrices M, K and C"""
         n, h = self.number_interior, self.x_step
-        tri = lambda a,b,c: sp.diags([a, b, c], [-1, 0, 1], shape=(n, n), format="csc") # Specific Scipy-friendly format
+        tri = lambda a,b,c: sp.sparse.diags([a, b, c], [-1, 0, 1], shape=(n, n), format="csc") # Specific Scipy-friendly format
 
         M = (h / 6.0) * tri(1.0, 4.0, 1.0)
         K = (1.0 / h) * tri(-1.0, 2.0, -1.0)
@@ -59,16 +58,16 @@ class FEM_1D:
         return M, K, C
 
 
-    def solve(self,
-              u0 : np.ndarray,
-              rhs : callable,
-              t0 : float | int = 0.,
-              dt : float | int = 1e-4,
-              number_steps : int = 1000,
-              save_every : int = 10):
+    def integrate(self,
+                  u0 : np.ndarray,
+                  rhs : callable,
+                  t0 : float | int = 0.,
+                  dt : float | int = 1e-4,
+                  number_steps : int = 1000,
+                  save_every : int = 10):
         # Spatial parameters
         u = u0.copy()
-        u_history = np.zeros((self.number_, (number_steps // save_every)+1))
+        u_history = np.zeros((self.number_interior, (number_steps // save_every)+1))
         u_history[:, 0] = u
         u_idx = 1
         # Temporal parameters
@@ -77,7 +76,7 @@ class FEM_1D:
 
         # Apply Runge-Kutta integration
         t_start = time.perf_counter()
-        for step in range(number_steps):
+        for step in range(1, number_steps+1):
             k1 = rhs(u)
             k2 = rhs(u + 0.5*dt * k1)
             k3 = rhs(u + 0.5*dt * k2)
@@ -95,3 +94,7 @@ class FEM_1D:
         time_metrics = {"Elapsed": t_elapsed}
 
         return u_history, t_history, time_metrics
+
+
+    def store(self, u_history, t_history, path):
+        pass
