@@ -7,6 +7,7 @@ import torch.nn as nn
 
 from src.systems import *
 
+
 class ROM:
     """Classic Linear ROM"""
     def __init__(self, params : dict, *args, **kwargs):
@@ -324,15 +325,159 @@ class ROM:
 
 
 class NIROM(ROM):
-    """Non-Intrusive ROM"""
-    def __init__(self, *args, **kwargs):
-        pass
+    """Non-Intrusive ROM using RBF"""
+
+    def __init__(self, params: dict, *args, **kwargs):
+        rom_params = {"basis_mode": "POD",
+                      "deim_use": False,
+                      "deim_modes": 0,
+                      **params}
+        super().__init__(rom_params, *args, **kwargs)
+
+        self.regressor_type = params["regressor"]
+        self.length_scale = params["length_scale"]
+        self.reg = params["L2_reg"]
+
+        # Populated offline
+        self.X_min = None                   # Input normalization bounds
+        self.X_max = None
+        self.X_train = None                 # Normalized (N_s, d_in)
+        self.U_N_train = None               # Latent coords (N_s, N)
+        self.rbf_weights = None             # (N_s, N) if RBF
+        self.gpr_models = None              # list of N tuples if GPR
+        self.normalizer = None
+
+    @staticmethod
+    def _sq_dists(X1: np.ndarray, X2: np.ndarray) -> np.ndarray:
+        """Pairwise squared Euclidean distance matrix."""
+        diff = X1[:, None, :] - X2[None, :, :]
+        return np.sum(diff ** 2, axis=-1)
+
+    def _normalize_inputs(self, X_raw: np.ndarray, fit: bool = False) -> np.ndarray:
+        if fit:
+            self.X_min = X_raw.min(axis=0)
+            self.X_max = X_raw.max(axis=0)
+        span = np.where(self.X_max > self.X_min, self.X_max - self.X_min, 1.0)
+        return (X_raw - self.X_min) / span
+
+    # Regressors
+    def _fit_rbf(self):
+        Phi = np.exp(-self._sq_dists(self.X_train, self.X_train) / (2.0 * self.length_scale**2))
+        self.rbf_weights = np.linalg.solve(Phi + self.reg * np.eye(len(self.X_train)), self.U_N_train)
+
+    def _predict_rbf(self, X_test: np.ndarray) -> np.ndarray:
+        Phi = np.exp(-self._sq_dists(X_test, self.X_train) / (2.0 * self.length_scale ** 2))
+        return Phi @ self.rbf_weights
+
+    def _fit_gpr_mode(self, bound_idx: int):
+        raise NotImplementedError
+
+    def _predict_gpr_mode(self, X_test: np.ndarray, model) -> tuple[np.ndarray, np.ndarray]:
+        raise NotImplementedError
+
+
+    def fit(self, system: System, snapshots: list[np.ndarray], X_raw: np.ndarray):
+        """
+        Offline stage:
+          1. Compute POD basis V
+          2. Encode snapshots to latent coords: U_N = S^T M V
+          3. Fit RBF or GPR
+        """
+        self.system = system
+        self.S = np.hstack(snapshots)
+
+        # Compute POD
+        t0_start = time.perf_counter()
+        self._pod()
+
+        # Encode snapshots and normalize
+        self.U_N_train = self.S.T @ (self.system.M @ self.V)
+        self.X_train = self._normalize_inputs(X_raw, fit=True)
+
+        # Fit regressors
+        if self.regressor_type == "rbf":
+            self._fit_rbf()
+            t0_end = time.perf_counter()
+        else:
+            t0_start = time.perf_counter()
+            self.gpr_models = [self._fit_gpr_mode(j) for j in range(self.number_modes)]
+            t0_end = time.perf_counter()
+
+        time_metrics = {"Elapsed": t0_end-t0_start}
+        return time_metrics
+
+
+    def predict(self, X_raw_test: np.ndarray):
+        """
+        Online stage:
+          Normalize X_raw_test (n_saved, d_in), predict latent coords A_pred (n_saved, N)
+          and reconstruct u_history = V @ A_pred.T  (n_interior, n_saved).
+          For GPR, also optionally returns spatial std: sqrt((V**2) @ (std_pred.T**2))
+        """
+        X_test = self._normalize_inputs(X_raw_test, fit=False)
+
+        if self.regressor_type == "rbf":
+            t0_start = time.perf_counter()
+            weight_pred = self._predict_rbf(X_test)
+            u_pred = self.V @ weight_pred.T
+            t0_end = time.perf_counter()
+            t_pred = X_raw_test[:, -1]
+            metrics = {"Elapsed": t0_end - t0_start}
+        else:
+            t0_start = time.perf_counter()
+            _ = [self._predict_gpr_mode(X_test, j) for j in range(self.number_modes)]
+            t0_end = time.perf_counter()
+            metrics = {"Elapsed": t0_end - t0_start}
+
+        return u_pred, t_pred, metrics
+
+
+    def save(self, path: str | Path):
+        """Save NIROM basis, normalization bounds, and RBF/GPR parameters to .npz."""
+        path = Path(path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+
+        payload = {"V": self.V,
+                   "eigenvals": self.eigenvals,
+                   "number_modes": np.array(self.number_modes, dtype=int),
+                   "regressor_type": np.array(self.regressor_type),
+                   "length_scale": np.array(self.length_scale, dtype=float),
+                   "reg": np.array(self.reg, dtype=float),
+                   "X_min": self.X_min,
+                   "X_max": self.X_max,
+                   "X_train": self.X_train}
+        if self.rbf_weights is not None:
+            payload["rbf_weights"] = self.rbf_weights
+
+        np.savez(path, **payload)
+        return
+
+
+    def load(self, path: str | Path, system: System = None):
+        """Load NIROM basis, normalization bounds, and RBF/GPR parameters from .npz."""
+        with np.load(path, allow_pickle=False) as data:
+            self.V = data["V"]
+            self.eigenvals = data["eigenvals"]
+            self.number_modes = int(data["number_modes"])
+            self.regressor_type = str(data["regressor_type"])
+            self.length_scale = float(data["length_scale"])
+            self.reg = float(data["reg"])
+            self.X_min = data["X_min"]
+            self.X_max = data["X_max"]
+            self.X_train = data["X_train"]
+            self.rbf_weights = data["rbf_weights"] if "rbf_weights" in data else None
+
+        if system is not None:
+            self.system = system
+        return
+
 
 
 class QuadraticROM(ROM):
     """Quadratic Manifold ROM"""
     def __init__(self, *args, **kwargs):
         pass
+
 
 
 class AutoencoderROM(nn.Module, ROM):
