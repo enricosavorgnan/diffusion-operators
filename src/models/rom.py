@@ -1,44 +1,341 @@
 """Reduced-Order Model pipelines"""
+from pathlib import Path
+import time
+import numpy as np
+import scipy as sp
 import torch.nn as nn
+
+from src.systems import *
 
 class ROM:
     """Classic Linear ROM"""
-    def __init__(self, *args, **kwargs):
-        pass
+    def __init__(self, params : dict, *args, **kwargs):
+        self.params = params
+        self.number_modes = self.params["number_modes"]
+        self.basis_mode = self.params["basis_mode"]
+        self.deim_use = self.params["deim_use"]
+        self.deim_modes = self.params["deim_modes"]
+
+        # Populated during offline
+        self.system = None
+        self.snapshots = None
+        self.S = None
+
+        self.eigenvals = None
+        self.eigenvect = None
+        self.V = None
+        self.K_reduced = None
+        self.C_reduced = None
+        self._deim_ops = None
+
 
     def _pod(self):
-        pass
+        """Compute M-orthonormal basis V (V^T M V = I_N) via method of snapshots."""
+        number_snapshots = self.S.shape[1]
+
+        # Compute Correlation Matrix
+        Corr = 1.0/number_snapshots * (self.S.T @ (self.system.M @ self.S))
+        Corr = 0.5 * (Corr + Corr.T)
+
+        # Solve Eigenvalue-Eigenvector problem
+        self.eigenvals, self.eigenvect = np.linalg.eigh(Corr)
+
+        # Sort eigenvalues
+        idx = np.argsort(self.eigenvals)[::-1]
+        self.eigenvals = self.eigenvals[idx]
+        self.eigenvect = self.eigenvect[:, idx]
+
+        evals = np.maximum(self.eigenvals, 0.0)
+        total_energy = float(np.sum(evals[:self.number_modes]) / np.sum(evals))
+        print(f"Total Energy: {total_energy}")
+
+        # Project and keep modes
+        positive = self.eigenvals > 1e-14 * self.eigenvals[0]
+        number_positive = int(np.sum(positive))
+        V_full = (self.S @ self.eigenvect[:, :number_positive]) / np.sqrt(number_snapshots * self.eigenvals[:number_positive])
+        self.V = V_full[:, :self.number_modes]
+
+        return
+
 
     def _greedy_sampling(self):
-        pass
+        """Compute M-orthonormal basis V (V^T M V = I_N) via greedy sampling."""
+        raise NotImplementedError
+
 
     def _galerkin_projection(self):
-        pass
+        """Project linear operators: K_reduced and C_reduced, if C_reduced is independent of u."""
+        self.K_reduced = self.V.T @ self.system.K @ self.V
+        if isinstance(self.system, AdvectionSystem):
+            C = self.C(np.ones_like(self.system.solver.number_points))
+            self.C_reduced = self.V.T @ C @ self.V
+        return
 
-    def _discrete_empirical_interpolation_method(self):
-        pass
 
-    def forward(self):
-        self._pod()
-        self._greedy_sampling()
+    def _deim(self):
+        """SVD on nonlinear snapshots + greedy indices + local stencil S_m."""
+        # SVD computation
+        number_snapshots = self.S.shape[1]
+        C_evals = np.column_stack([self.system.C(self.S[:, k]) for k in range(number_snapshots)])
+        U, S, _ = np.linalg.svd(C_evals, full_matrices=False)
+        G = U[:, :self.deim_modes]
+
+        # Greedy Index selection
+        p_idx = np.zeros(self.deim_modes, dtype=int)
+        p_idx[0] = int(np.argmax(np.abs(G[:,0])))
+        for j in range(1, self.deim_modes):
+            c = np.linalg.solve(G[p_idx[:j], :j], G[p_idx[:j], j])
+            r = G[:, j] - G[:, :j] @ c
+            p_idx[j] = int(np.argmax(np.abs(r)))
+        P = G[p_idx, :]
+        P_inv = np.linalg.inv(P)
+        bounds = np.linalg.norm(P_inv, ord=2)
+
+        # Local FEM stencil S_m:
+        # each node p only depends on {p-1, p, p+1} since we are using Hat Functions
+        n_interior = self.S.shape[0]
+        stencil_set = set()
+        for p in p_idx:
+            for offset in (-1, 0, 1):
+                nbr = p + offset
+                if 0 <= nbr < n_interior:
+                    stencil_set.add(nbr)
+        S_m = np.array(sorted(stencil_set), dtype=int)
+
+        # Map global node idx to positions in u_pad
+        pos_map = {node: idx for idx, node in enumerate(S_m)}
+        idx_left = np.array([pos_map.get(p - 1, len(S_m)) for p in p_idx], dtype=int)
+        idx_center = np.array([pos_map[p] for p in p_idx], dtype=int)
+        idx_right = np.array([pos_map.get(p + 1, len(S_m)) for p in p_idx], dtype=int)
+
+        # Precompute offline DEIM operators
+        D_deim = self.V.T @ (G @ P_inv)        # (N, m): projects m local nonlinear values to R^N
+        V_stencil = self.V[S_m, :]             # (|S_m|, N): lifts reduced state only to stencil nodes
+
+        self._deim_ops = {
+            "p_idx": p_idx,
+            "S_m": S_m,
+            "idx_left": idx_left,
+            "idx_center": idx_center,
+            "idx_right": idx_right,
+            "D_deim": D_deim,
+            "V_stencil": V_stencil,
+            "bounds": bounds,
+        }
+
+        # Verify local stencil matches full FEM convection to machine precision
+        assert np.max(np.abs(C_evals[p_idx, 0] - self._eval_C_local(self.S[S_m, 0]))) < 1e-13, "Local DEIM stencil mismatch!"
+        return
+
+
+
+    def _eval_C_local(self, u_stencil: np.ndarray) -> np.ndarray:
+        """Evaluate Galerkin convection (\int u u_x phi_p dx) only at the DEIM nodes."""
+        ops = self._deim_ops
+        u_pad = np.empty(len(ops["S_m"]) + 1, dtype=np.float64)
+        u_pad[:-1] = u_stencil
+        u_pad[-1] = 0.0  # Homogeneous Dirichlet boundary value
+
+        u_left = u_pad[ops["idx_left"]]
+        u_center = u_pad[ops["idx_center"]]
+        u_right = u_pad[ops["idx_right"]]
+
+        du_left_el = u_center - u_left
+        du_right_el = u_right - u_center
+
+        C_local = np.zeros(self.deim_modes, dtype=np.float64)
+        for s, w in zip(self.system.solver._gp_s, self.system.solver._gp_w):
+            # Left element [p-1, p]: phi_p = s
+            u_q_left = u_left * (1.0 - s) + u_center * s
+            C_local += w * u_q_left * du_left_el * s
+            # Right element [p, p+1]: phi_p = 1 - s
+            u_q_right = u_center * (1.0 - s) + u_right * s
+            C_local += w * u_q_right * du_right_el * (1.0 - s)
+        return C_local
+
+
+    def _compute_reduced_rhs(self, u: np.ndarray, peclet):
+        if self.deim_use:
+            u_stencil = self._deim_ops["V_stencil"] @ u
+            C_projected = self._deim_ops["D_deim"] @ self._eval_C_local(u_stencil)
+        else:
+            C_projected = self.V.T @ self.system.C(self.V @ u)
+        return -(C_projected + (self.K_reduced @ u) / peclet)
+
+
+    def compute_metrics(self,
+                        u_pred: np.ndarray,
+                        u_true: np.ndarray,
+                        fom_time: float | None = None,
+                        rom_time: float | None = None) -> dict:
+        """Compute reconstruction accuracy, subspace floor, and ROM diagnostics."""
+        M = self.system.M
+        diff = u_pred - u_true
+
+        # Space-time M-norm helper
+        m_norm = lambda U: float(np.sqrt(max(np.sum(U * (M @ U)), 0.0)))
+
+        # M-norm errors, overall & per-timestep
+        rel_m_error = m_norm(diff) / (m_norm(u_true) + 1e-14)
+        num_t = np.sqrt(np.maximum(np.sum(diff * (M @ diff), axis=0), 0.0))
+        den_t = np.sqrt(np.maximum(np.sum(u_true * (M @ u_true), axis=0), 0.0))
+        rel_m_error_t = num_t / (den_t + 1e-15)
+
+        # Best possible POD projection floor on u_true (truncation vs dynamics error)
+        u_proj = self.V @ (self.V.T @ (M @ u_true))
+        projection_error = m_norm(u_proj - u_true) / (m_norm(u_true) + 1e-14)
+
+        # L1, L2 and MSE
+        mse = float(np.mean(diff ** 2))
+        rel_l2_error = float(np.linalg.norm(diff) / (np.linalg.norm(u_true) + 1e-15))
+        max_abs_error = float(np.max(np.abs(diff)))
+
+        # Orthogonality diagnostic
+        ortho_error = float(np.max(np.abs(self.V.T @ (M @ self.V) - np.eye(self.number_modes))))
+
+        metrics = {"rel_m_error": rel_m_error,
+                   "rel_m_error_t": rel_m_error_t,
+                   "projection_error": projection_error,
+                   "mse": mse,
+                   "rel_l2_error": rel_l2_error,
+                   "max_abs_error": max_abs_error,
+                   "ortho_error": ortho_error}
+
+        # DEIM reconstruction
+        if self.deim_use and self._deim_ops is not None:
+            metrics["deim_bound"] = float(self._deim_ops["bounds"])
+        if fom_time is not None and rom_time is not None and rom_time > 0:
+            metrics["speedup"] = float(fom_time / rom_time)
+
+        return metrics
+
+
+    def fit(self, system: System, snapshots):
+        # Build Snapshot Matrix
+        self.system = system
+        self.S = np.hstack(snapshots)
+
+        # Compute ROM matrices and DEIM if required
+        if self.basis_mode == "POD":
+            self._pod()
+        else:
+            self._greedy_sampling()
         self._galerkin_projection()
-        self._discrete_empirical_interpolation_method()
+        if self.deim_use is True:
+            self._deim()
+
+        return
+
+
+    def predict(self, u0: np.ndarray, peclet: float, t0: float = 0.0):
+        """Online stage: project in R^N, integrate with RK4, and lift back"""
+        dt = self.system.dt
+        number_steps = self.system.number_steps
+        save_every = self.system.save_every
+
+        # Projection of initial condition into reduced space
+        u = self.V.T @ (self.system.M @ np.asarray(u0, dtype=np.float64))
+        u_history = np.zeros((self.number_modes, (number_steps // save_every) + 1), dtype=np.float64)
+        u_history[:, 0] = u
+        snap_idx = 1
+
+        t = t0
+        t_history = [t0]
+
+        # Reduce RHS
+        rhs = lambda u_curr: self._compute_reduced_rhs(u_curr, peclet)
+
+        # RK4 integration
+        t_start = time.perf_counter()
+        for step in range(1, number_steps + 1):
+            k1 = rhs(u)
+            k2 = rhs(u + 0.5*dt * k1)
+            k3 = rhs(u + 0.5*dt * k2)
+            k4 = rhs(u + dt * k3)
+
+            u = u + dt/6.0*(k1 + 2.0*k2 + 2.0*k3 + k4)
+            t += dt
+
+            if step % save_every == 0:
+                u_history[:, snap_idx] = u
+                snap_idx += 1
+                t_history.append(t)
+        t_elapsed = time.perf_counter() - t_start
+
+        # Lift back to full FEM space
+        u_history = self.V @ u_history
+        time_metrics = {"Elapsed": t_elapsed}
+
+        return u_history, t_history, time_metrics
+
+
+    def save(self, path: str | Path):
+        """Save offline ROM basis and reduced operators to a .npz checkpoint."""
+        path = Path(path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+
+        payload = {
+            "V": self.V,
+            "eigenvals": self.eigenvals,
+            "K_reduced": self.K_reduced,
+            "number_modes": np.array(self.number_modes, dtype=int),
+            "deim_use": np.array(self.deim_use, dtype=bool),
+            "deim_modes": np.array(self.deim_modes, dtype=int),
+        }
+        if self.C_reduced is not None:
+            payload["C_reduced"] = self.C_reduced
+        if self.deim_use and self._deim_ops is not None:
+            for k, v in self._deim_ops.items():
+                payload[f"deim_{k}"] = np.asarray(v)
+
+        np.savez(path, **payload)
+        return
+
+
+    def load(self, path: str | Path, system: System = None):
+        """Load ROM basis and reduced operators from a .npz checkpoint."""
+        with np.load(path, allow_pickle=False) as data:
+            self.V = data["V"]
+            self.eigenvals = data["eigenvals"]
+            self.K_reduced = data["K_reduced"]
+            self.number_modes = int(data["number_modes"])
+            self.deim_use = bool(data["deim_use"])
+            self.deim_modes = int(data["deim_modes"])
+            self.C_reduced = data["C_reduced"] if "C_reduced" in data else None
+
+            if self.deim_use and "deim_D_deim" in data:
+                self._deim_ops = {
+                    "p_idx": data["deim_p_idx"],
+                    "S_m": data["deim_S_m"],
+                    "idx_left": data["deim_idx_left"],
+                    "idx_center": data["deim_idx_center"],
+                    "idx_right": data["deim_idx_right"],
+                    "D_deim": data["deim_D_deim"],
+                    "V_stencil": data["deim_V_stencil"],
+                    "bounds": float(data["deim_bounds"]),
+                }
+            else:
+                self._deim_ops = None
+
+        if system is not None:
+            self.system = system
+        return
 
 
 
-class NIROM:
+class NIROM(ROM):
     """Non-Intrusive ROM"""
     def __init__(self, *args, **kwargs):
         pass
 
 
-class QuadraticROM:
+class QuadraticROM(ROM):
     """Quadratic Manifold ROM"""
     def __init__(self, *args, **kwargs):
         pass
 
 
-class AutoencoderROM(nn.Module):
+class AutoencoderROM(nn.Module, ROM):
     """Autoencoder-based ROM"""
     def __init__(self, *args, **kwargs):
         super().__init__()
