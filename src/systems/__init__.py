@@ -1,12 +1,9 @@
 """This file contains the general System class, parent of all the systems implemented"""
-import torch.nn as nn
+from .abstract import System
+from .advection import AdvectionSystem
+from .burgers import BurgersSystem
+from .kuramoto import KuramotoSystem
 
+# Export interface
+__all__ = ['System', 'AdvectionSystem', 'BurgersSystem', 'KuramotoSystem']
 
-class System(nn.Module):
-
-    def __init__(self, *args, **kwargs):
-        super().__init__()
-        pass
-
-    def fem_stuff(self):
-        pass

@@ -1,15 +1,13 @@
 import argparse
-import matplotlib.pyplot as plt
 import numpy as np
 import sklearn as sk
-import torch
 import yaml
 
 from src.data import *
 from src.models import *
 from src.systems import *
 from src.train import *
-from src.utils import *
+from src.compare import *
 from src.verify import *
 from src.vis import *
 
@@ -80,7 +78,6 @@ if __name__ == "__main__":
 
     config = {
         "mode": "train",            # train | load | eval | compare
-        "plot": True,               # Whether to plot results, True | False
         "seed": 42,                 # Random seed for reproducibility
         "device": "xpu",            # cuda | xpu | cpu
         "data": {
@@ -100,10 +97,15 @@ if __name__ == "__main__":
             "do": True,             # True | False
             "name": "SomeVerifyName"
         },
+        "plot": {
+            "do": True,             # True | False
+            "plots": [1, 2, 3]
+        },
         "load": {
             "path": "results/",
         },
         "save": {
+            "do": True,             # True | False
             "path": "results/",
             "checkpoint": "model.pt"
         }

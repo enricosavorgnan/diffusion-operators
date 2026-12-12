@@ -1,4 +1,4 @@
-"""Training and evaluation pipelines"""
+"""Training and evaluation pipelines for neural models"""
 import torch
 import torch.nn as nn
 
@@ -8,6 +8,6 @@ def train(system: System,
 
 
 
-def eval(system: System,
+def evaluate(system: System,
          model: nn.Module):
     pass
