@@ -3,7 +3,9 @@ from pathlib import Path
 import time
 import numpy as np
 import scipy as sp
+import torch
 import torch.nn as nn
+from torch.utils.data import TensorDataset, DataLoader
 
 from src.systems import *
 
@@ -480,11 +482,253 @@ class QuadraticROM(ROM):
 
 
 
-class AutoencoderROM(nn.Module, ROM):
+class AutoencoderROM(nn.Module, NIROM):
     """Autoencoder-based ROM"""
-    def __init__(self, *args, **kwargs):
-        super().__init__()
 
-    def forward(self, x):
-        pass
+    def __init__(self, params: dict, *args, **kwargs):
+        nn.Module.__init__(self)
+        rom_params = {"number_modes": params["r_pod"],
+                      # Pre-compression POD rank r (e.g. 25)
+                      "basis_mode": "POD",
+                      "deim_use": False,
+                      "deim_modes": 0,
+                      **params}
+        NIROM.__init__(self, rom_params, *args, **kwargs)
+
+        self.r_pod = params["r_pod"]                # Intermediate POD dimension r
+        self.latent_dim = params["latent_dim"]      # Bottleneck dimension N (e.g. 2)
+        self.do_intrusive = params["do_intrusive"]  # True | False
+        self.epochs = params["train"]["epochs"]
+        self.lr = params["train"]["lr"]
+        self.batch_size = params["train"]["batch_size"]
+        self.device = params["train"]["device"]
+        self.weight_decay = params["train"]["weight_decay"]
+
+        # MLP encoder/decoder.
+        # Tanh guarantees well behaviour of Jacobians
+        self.encoder = nn.Sequential(
+            nn.Linear(self.r_pod, 32), nn.Tanh(),
+            nn.Linear(32, 16), nn.Tanh(),
+            nn.Linear(16, self.latent_dim),
+        )
+        self.decoder = nn.Sequential(
+            nn.Linear(self.latent_dim, 16), nn.Tanh(),
+            nn.Linear(16, 32), nn.Tanh(),
+            nn.Linear(32, self.r_pod),
+        )
+        self.double()  # match other methods precision
+
+        # Populated offline for non-intrusive mode
+        self.X_min = None
+        self.X_max = None
+        self.X_train = None
+        self.rbf_weights = None
+        self.length_scale = params.get("length_scale", 0.35)
+        self.reg = params.get("L2_reg", 1e-7)
+
+
+    def encode(self, u: torch.Tensor) -> torch.Tensor:
+        return self.encoder(u)
+
+    def decode(self, z: torch.Tensor) -> torch.Tensor:
+        return self.decoder(z)
+
+    def forward(self, u: torch.Tensor) -> torch.Tensor:
+        return self.decode(self.encode(u))
+
+
+    def _train_autoencoder(self, A_train: np.ndarray) -> list[float]:
+        """Train encoder/decoder on A_train (N_s, r) with Adam + MSE (= exact M-norm loss)."""
+        self.to(self.device)
+        # Convert data to Torch and create dataset
+        A_train = torch.tensor(A_train, dtype=torch.float64).to(self.device)
+        loader = DataLoader(TensorDataset(A_train), batch_size=self.batch_size, shuffle=True)
+        optim = torch.optim.Adam(self.parameters(), lr=self.lr, weight_decay=self.weight_decay)
+        criterion = nn.MSELoss()
+
+        losses = []
+        self.train()
+        t0_start = time.perf_counter()
+        for epoch in range(self.epochs):
+            loss_epoch = []
+            for (batch,) in loader:
+                preds = self(batch)
+                loss = criterion(batch, preds)
+                optim.zero_grad()
+                loss.backward()
+                optim.step()
+
+                loss_epoch.append(loss.item())
+            losses.append(float(np.mean(loss_epoch)))
+        t0_end = time.perf_counter()
+
+        metrics = {"Elapsed": t0_end-t0_start, "Losses": losses}
+        return metrics
+
+
+    def fit(self, system: System, snapshots: list[np.ndarray], X_raw: np.ndarray | None = None):
+        """
+        1. Run inherited self._pod() -> V_r (n_interior, r_pod)
+        2. Project snapshots: A_r_train = (V_r^T M S).T  (N_s, r_pod)
+        3. Train autoencoder on A_r_train
+        4. If mode == "non_intrusive": encode Z_train and fit RBF (or GPR) on X_raw -> Z_train
+           If mode == "intrusive":     precompute K_reduced = V_r^T K V_r via self._galerkin_projection()
+        """
+        self.system = system
+        self.S = np.hstack(snapshots)
+
+        self._pod()
+
+        # Project Snapshots
+        A_train = (self.V.T @ (self.system.M @ self.S)).T
+        metrics = self._train_autoencoder(A_train=A_train)
+
+        if self.do_intrusive is True:
+            self._galerkin_projection()
+        else:
+            self.eval()
+            with torch.no_grad():
+                A_t = torch.tensor(A_train, dtype=torch.float64, device=self.device)
+                self.U_N_train = self.encode(A_t).cpu().numpy()  # (N_s, latent_dim)
+                self.X_train = self._normalize_inputs(X_raw, fit=True)
+                self._fit_rbf()
+
+        return metrics
+
+
+    def _manifold_rhs(self, z: np.ndarray, peclet: float) -> np.ndarray:
+        """Intrusive Manifold Galerkin RHS: solve (J_D^T J_D + eps I) dz/dt = J_D^T F(D(z))."""
+        z = torch.tensor(z, dtype=torch.float64, device=self.device)
+
+        # Decode latent state
+        with torch.no_grad():
+            a = self.decode(z).cpu().nump()
+
+        # Compute decoder Jacobian
+        J = torch.autograd.functional.jacobian(self.decode, z).detach().cpu().numpy()
+
+        # Evaluate RHS in POD space
+        u = self.V @ a
+        weak_rhs = self.system._get_rhs_equation()
+        F = self.V.T @ weak_rhs(u, u0=None, pe=peclet)
+
+        # Solve normal equations for dz
+        G = J.T @ J + 1e-12 * np.eye(self.latent_dim)
+        return np.linalg.solve(G, J.T @ F)
+
+
+
+    def predict(self,
+                u0: np.ndarray | None = None,
+                peclet: float | None = None,
+                X_raw_test: np.ndarray | None = None,
+                t0: float = 0.0):
+        """
+        - non_intrusive: normalize X_raw_test -> predict Z_pred -> decode A_r -> u_pred = V_r @ A_r.T
+        - intrusive:     encode z0 = E(V_r^T M u0) -> RK4 with _manifold_rhs -> decode -> u_pred = V_r @ A_r.T
+        """
+        self.eval()
+
+        if self.do_intrusive:
+            dt = self.system.dt
+            number_steps = self.system.number_steps
+            save_every = self.system.save_every
+
+            a0 = self.V.T @ (self.system.M @ np.asarray(u0, dtype=np.float64))
+            with torch.no_grad():
+                z = self.encode(torch.tensor(a0, dtype=torch.float64, device=self.device)).cpu().numpy()
+
+            n_saved = (number_steps // save_every) + 1
+            z_history = np.zeros((self.latent_dim, n_saved), dtype=np.float64)
+            z_history[:, 0] = z
+            snap_idx = 1
+
+            t = t0
+            t_history = [t0]
+            rhs = lambda z_curr: self._manifold_rhs(z_curr, peclet)
+
+            # RK4 steps in latent space R^N
+            t_start = time.perf_counter()
+            for step in range(1, number_steps + 1):
+                k1 = rhs(z)
+                k2 = rhs(z + 0.5 * dt * k1)
+                k3 = rhs(z + 0.5 * dt * k2)
+                k4 = rhs(z + dt * k3)
+
+                z = z + dt/6.0*(k1 + 2.0 * k2 + 2.0 * k3 + k4)
+                t += dt
+
+                if step % save_every == 0:
+                    z_history[:, snap_idx] = z
+                    snap_idx += 1
+                    t_history.append(t)
+
+            with torch.no_grad():
+                z_hist_t = torch.tensor(z_history.T, dtype=torch.float64, device=self.device)
+                A_pred = self.decode(z_hist_t).cpu().numpy()
+            u_pred = self.V @ A_pred.T
+            t_pred = np.array(t_history)
+            t_elapsed = time.perf_counter() - t_start
+
+        else:
+            t_start = time.perf_counter()
+            X_test_norm = self._normalize_inputs(X_raw_test, fit=False)
+            Z_pred = self._predict_rbf(X_test_norm)
+            with torch.no_grad():
+                Z_t = torch.tensor(Z_pred, dtype=torch.float64, device=self.device)
+                A_pred = self.decode(Z_t).cpu().numpy()
+            u_pred = self.V @ A_pred.T
+            t_pred = X_raw_test[:, -1]
+            t_elapsed = time.perf_counter() - t_start
+
+        return u_pred, t_pred, {"Elapsed": t_elapsed}
+
+
+    def save(self, path: str | Path):
+        """Save .pt checkpoint."""
+        path = Path(path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+
+        payload = {
+            "state_dict": self.state_dict(),
+            "r_pod": self.r_pod,
+            "latent_dim": self.latent_dim,
+            "do_intrusive": self.do_intrusive,
+            "V": self.V,
+            "eigenvals": self.eigenvals,
+            "K_reduced": self.K_reduced,
+            "C_reduced": self.C_reduced,
+            "X_min": self.X_min,
+            "X_max": self.X_max,
+            "X_train": self.X_train,
+            "rbf_weights": self.rbf_weights,
+            "length_scale": self.length_scale,
+            "reg": self.reg,
+        }
+        torch.save(payload, path)
+        return
+
+    def load(self, path: str | Path, system: System = None):
+        """Load .pt checkpoint."""
+        payload = torch.load(path, map_location=self.device, weights_only=False)
+        self.load_state_dict(payload["state_dict"])
+        self.to(self.device)
+
+        self.r_pod = payload["r_pod"]
+        self.latent_dim = payload["latent_dim"]
+        self.do_intrusive = payload["do_intrusive"]
+        self.V = payload["V"]
+        self.eigenvals = payload["eigenvals"]
+        self.K_reduced = payload["K_reduced"]
+        self.C_reduced = payload["C_reduced"]
+        self.X_min = payload["X_min"]
+        self.X_max = payload["X_max"]
+        self.X_train = payload["X_train"]
+        self.rbf_weights = payload["rbf_weights"]
+        self.length_scale = payload["length_scale"]
+        self.reg = payload["reg"]
+
+        if system is not None:
+            self.system = system
+        return
 
