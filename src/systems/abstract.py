@@ -2,11 +2,11 @@ from abc import ABC, abstractmethod
 import numpy as np
 
 # Abstract class
-class System:
+class System(ABC):
 
     def __init__(self, params: dict, *args, **kwargs):
         self.params = params
-        np.random.seed = self.params.get("seed", 42)
+        np.random.seed(self.params.get("seed", 42))
 
     @abstractmethod
     def _get_weak_form_rhs(self):
