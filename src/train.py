@@ -261,22 +261,16 @@ def train(system: System | None,
 
 
 @torch.no_grad()
-def rollout(
-    model: nn.Module,
-    u0: torch.Tensor,
-    n_steps: int,
-    cond: torch.Tensor | None = None,
-    s_out: float = 1.0,
-    residual: bool = True,
-    n_samples: int = 1,
-    device: str | torch.device = "cpu",
-) -> tuple[torch.Tensor, dict]:
-    """
-    Autoregressive trajectory rollout for both plain neural operators and PDERefiner.
-    - u0: (B, C, M) initial fields
-    - Returns (traj, {"Elapsed": elapsed}) with shape (B, n_steps + 1, C, M)
-      or (n_samples, B, n_steps + 1, C, M) when n_samples > 1.
-    """
+def rollout(model: nn.Module,
+            u0: torch.Tensor,
+            n_steps: int,
+            cond: torch.Tensor | None = None,
+            s_out: float = 1.0,
+            residual: bool = True,
+            n_samples: int = 1,
+            device: str | torch.device = "cpu"
+            ) -> tuple[torch.Tensor, dict]:
+    """Autoregressive trajectory rollout"""
     dev = torch.device(device)
     model.eval()
     u0_t = u0.to(device=dev, dtype=torch.float32)
