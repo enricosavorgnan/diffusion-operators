@@ -68,7 +68,11 @@ class ROM:
 
     def _galerkin_projection(self):
         """Project linear operators: K_reduced and C_reduced, if C_reduced is independent of u."""
-        self.K_reduced = self.V.T @ self.system.K @ self.V
+        if isinstance(self.system, KuramotoSystem):
+            self.K_reduced = None
+            self.C_reduced = None
+            return
+        self.K_reduced = self.V.T @ (self.system.K @ self.V)
         if isinstance(self.system, AdvectionSystem):
             C = self.C(np.ones_like(self.system.solver.number_points))
             self.C_reduced = self.V.T @ C @ self.V
@@ -158,6 +162,8 @@ class ROM:
 
 
     def _compute_reduced_rhs(self, u: np.ndarray, peclet):
+        if isinstance(self.system, KuramotoSystem):
+            return self.V.T @ self.system.weak_rhs(self.V @ u, None, peclet)
         if self.deim_use:
             u_stencil = self._deim_ops["V_stencil"] @ u
             C_projected = self._deim_ops["D_deim"] @ self._eval_C_local(u_stencil)
@@ -280,11 +286,12 @@ class ROM:
         payload = {
             "V": self.V,
             "eigenvals": self.eigenvals,
-            "K_reduced": self.K_reduced,
             "number_modes": np.array(self.number_modes, dtype=int),
             "deim_use": np.array(self.deim_use, dtype=bool),
             "deim_modes": np.array(self.deim_modes, dtype=int),
         }
+        if self.K_reduced is not None:
+            payload["K_reduced"] = self.K_reduced
         if self.C_reduced is not None:
             payload["C_reduced"] = self.C_reduced
         if self.deim_use and self._deim_ops is not None:
@@ -300,7 +307,7 @@ class ROM:
         with np.load(path, allow_pickle=False) as data:
             self.V = data["V"]
             self.eigenvals = data["eigenvals"]
-            self.K_reduced = data["K_reduced"]
+            self.K_reduced = data["K_reduced"] if "K_reduced" in data else None
             self.number_modes = int(data["number_modes"])
             self.deim_use = bool(data["deim_use"])
             self.deim_modes = int(data["deim_modes"])
@@ -602,15 +609,15 @@ class AutoencoderROM(nn.Module, NIROM):
 
         # Decode latent state
         with torch.no_grad():
-            a = self.decode(z).cpu().nump()
+            a = self.decode(z).cpu().numpy()
 
         # Compute decoder Jacobian
         J = torch.autograd.functional.jacobian(self.decode, z).detach().cpu().numpy()
 
         # Evaluate RHS in POD space
         u = self.V @ a
-        weak_rhs = self.system._get_rhs_equation()
-        F = self.V.T @ weak_rhs(u, u0=None, pe=peclet)
+        weak_rhs = self.system._get_weak_form_rhs()
+        F = self.V.T @ weak_rhs(u, None, peclet)
 
         # Solve normal equations for dz
         G = J.T @ J + 1e-12 * np.eye(self.latent_dim)
@@ -647,15 +654,15 @@ class AutoencoderROM(nn.Module, NIROM):
             t_history = [t0]
             rhs = lambda z_curr: self._manifold_rhs(z_curr, peclet)
 
-            # RK4 steps in latent space R^N
+            # RK4 steps in latent space
             t_start = time.perf_counter()
             for step in range(1, number_steps + 1):
                 k1 = rhs(z)
-                k2 = rhs(z + 0.5 * dt * k1)
-                k3 = rhs(z + 0.5 * dt * k2)
+                k2 = rhs(z + 0.5*dt * k1)
+                k3 = rhs(z + 0.5*dt * k2)
                 k4 = rhs(z + dt * k3)
 
-                z = z + dt/6.0*(k1 + 2.0 * k2 + 2.0 * k3 + k4)
+                z = z + dt/6.0*(k1 + 2.0*k2 + 2.0*k3 + k4)
                 t += dt
 
                 if step % save_every == 0:
