@@ -1,4 +1,5 @@
 """Finite-Element Method and Spectral Analysis Pipelines"""
+from pathlib import Path
 import numpy as np
 import scipy as sp
 import time
@@ -96,5 +97,18 @@ class FEM_1D:
         return u_history, t_history, time_metrics
 
 
-    def store(self, u_history, t_history, path):
-        pass
+    def store(self, u_history: np.ndarray, t_history, path: str | Path, **metadata):
+        """Save FOM trajectory, time grid, spatial grid, and optional metadata to .npz."""
+        path = Path(path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        payload = {
+            "u_history": np.asarray(u_history, dtype=np.float64),
+            "t_history": np.asarray(t_history, dtype=np.float64),
+            "x": self.x,
+            "L": np.array(self.L, dtype=np.float64),
+            "x_step": np.array(self.x_step, dtype=np.float64),
+        }
+        for k, v in metadata.items():
+            payload[k] = np.asarray(v)
+        np.savez(path, **payload)
+        return
