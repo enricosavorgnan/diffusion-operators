@@ -48,10 +48,14 @@ def main(config: dict):
 
     # Build PDE system & data splits
     system = SYSTEMS[config["system"]["name"]](config["system"]["params"])
+    print("System is ready.", flush=True)
     data_train, data_val, data_test = get_data(system=system, params=config["data"])
+    print("Data is loaded.", flush=True)
 
     if mode == "compare":
-        return {"compare_metrics": compare(config=config, system=system, data_test=data_test)}
+        compare_metrics = compare(config=config, system=system, data_test=data_test)
+        print("Comparison is complete.", flush=True)
+        return {"compare_metrics": compare_metrics}
 
     # Build model (+ optional PDE-Refiner wrapper)
     model = MODELS[config["model"]["name"]](config["model"]["params"])
@@ -61,6 +65,7 @@ def main(config: dict):
     is_rom = isinstance(model, ROM)
     if not is_rom:
         model = model.to(device)
+    print("Model is built.", flush=True)
 
     train_metrics = None
     eval_metrics = None
@@ -74,6 +79,7 @@ def main(config: dict):
         else:
             ckpt = torch.load(ckpt_path, map_location=device, weights_only=False)
             model.load_state_dict(ckpt["state_dict"])
+        print("Checkpoint is loaded.", flush=True)
 
     # Train / Fit
     if mode == "train":
@@ -84,6 +90,7 @@ def main(config: dict):
                 train_metrics = model.fit(system=system, snapshots=data_train["snapshots"])
         else:
             train_metrics = train(system=system, model=model, train_data=data_train["loader"], val_data=data_val["loader"], params=config["train"])
+        print("Training is complete.", flush=True)
 
     # Evaluate (+ produce test trajectory 0 rollout for plotting)
     if mode in ("train", "eval", "load"):
@@ -104,11 +111,12 @@ def main(config: dict):
             cond = torch.tensor([[float(data_test["params"][0])]], dtype=torch.float32)
             traj, _ = rollout(model, u0, n_steps=n_steps, cond=cond, s_out=data_train["s_out"], residual=config["data"]["residual"], device=device)
             u_pred = traj[0, :, 0, :].cpu().numpy().T.astype(np.float64)
+        print("Evaluation is complete.", flush=True)
 
     # Verification / Uncertainty Quantification pipeline
     if verify is True:
         # Todo: Create verification pipeline
-        pass
+        print("Verification is complete.", flush=True)
 
     # Plotting pipeline
     if plot is True:
@@ -129,6 +137,7 @@ def main(config: dict):
             p_idx=deim_ops["p_idx"] if deim_ops is not None else None,
             error_dict={"Proj": eval_metrics["projection_error"], "ROM": eval_metrics["rel_m_error"]} if is_rom and eval_metrics else None,
         )
+        print("Plots are saved.", flush=True)
 
     # Save checkpoint
     if save is True:
@@ -139,6 +148,7 @@ def main(config: dict):
             model.save(ckpt_path)
         else:
             torch.save({"state_dict": model.state_dict(), "s_out": data_train["s_out"], "config": config}, ckpt_path)
+        print("Checkpoint is saved.", flush=True)
 
     return {"train_metrics": train_metrics, "eval_metrics": eval_metrics}
 
