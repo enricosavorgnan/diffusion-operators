@@ -7,6 +7,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 from torch.utils.data import DataLoader
+from tqdm import tqdm
 
 from src.systems.abstract import System
 
@@ -195,8 +196,8 @@ def train(system: System | None,
         eval_steps.append(step_idx)
         val_history.append(val_metrics)
         model.train()
-        if VERBOSE:
-            print(
+        if params.get("verbose", VERBOSE):
+            tqdm.write(
                 f"[Step {step_idx:5d}/{total_steps}] "
                 f"train_loss={train_loss_steps[-1]:.3e} | "
                 f"val_loss={val_metrics['loss']:.3e} | "
@@ -207,7 +208,8 @@ def train(system: System | None,
     t_start = time.perf_counter()
     model.train()
 
-    for epoch in range(1, epochs + 1):
+    pbar = tqdm(range(1, epochs + 1), desc="Train", unit="ep", disable=not params.get("verbose", VERBOSE))
+    for epoch in pbar:
         epoch_loss_sum = 0.0
         epoch_samples = 0
 
@@ -238,7 +240,9 @@ def train(system: System | None,
             if eval_every > 0 and global_step % eval_every == 0:
                 _run_validation(global_step)
 
-        train_loss_epochs.append(epoch_loss_sum / max(1, epoch_samples))
+        epoch_loss = epoch_loss_sum / max(1, epoch_samples)
+        train_loss_epochs.append(epoch_loss)
+        pbar.set_postfix(loss=f"{epoch_loss:.3e}", lr=f"{scheduler.get_last_lr()[0]:.2e}")
 
     # Ensure final step is always evaluated if not already triggered
     if val_data is not None and (not eval_steps or eval_steps[-1] != global_step):
