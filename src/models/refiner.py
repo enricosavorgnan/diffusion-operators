@@ -81,11 +81,11 @@ class RefinerSchedule(nn.Module):
 
         # DDPM posterior mean and variance for stepping from s -> s - 1
         mu = (torch.sqrt(ab_previous) * beta_s / om_ab_s) * u_hat + (torch.sqrt(alpha_s) * om_ab_previous / om_ab_s) * y_noisy
-        var = torch.clamp((om_ab_prev / om_ab_s) * beta_s, min=0.0)
+        var = torch.clamp((om_ab_previous / om_ab_s) * beta_s, min=0.0)
         y_prev = mu + torch.sqrt(var) * torch.randn_like(y_noisy)
 
         # On the final step k == K (s == 0), return the clean denoised estimate u_hat directly
-        is_final = (k == self.num_steps).view(B, *([1] * (y_noisy.ndim - 1)))
+        is_final = (k == self.number_steps).view(B, *([1] * (y_noisy.ndim - 1)))
         return torch.where(is_final, u_hat, y_prev)
 
 
@@ -117,10 +117,10 @@ class PDERefiner(nn.Module):
                        ) -> torch.Tensor:
 
         x_input = torch.cat([u_candidate, u_prev], dim=1)
-        k_norm = (k.to(device=u_prev.device, dtype=u_prev.dtype) / max(1, self.schedule.num_steps)).view(-1, 1)
+        k_norm = (k.to(device=u_prev.device, dtype=u_prev.dtype) / max(1, self.schedule.number_steps)).view(-1, 1)
 
         if param is None: param_input = k_norm
-        else: param_input = torch.cat([cond.to(device=u_prev.device, dtype=u_prev.dtype), k_norm], dim=-1)
+        else: param_input = torch.cat([param.to(device=u_prev.device, dtype=u_prev.dtype), k_norm], dim=-1)
 
         return self.backbone(x_input, param_input)
 
@@ -128,15 +128,17 @@ class PDERefiner(nn.Module):
     def compute_loss(self,
                      target: torch.Tensor,
                      u_prev: torch.Tensor,
-                     param: torch.Tensor | None = None
+                     param: torch.Tensor | None = None,
+                     k: torch.Tensor | None = None
                      ) -> torch.Tensor:
         """Training Loss"""
         B = target.shape[0]
-        k = torch.randint(0, self.schedule.num_steps + 1, (B,), device=target.device)
+        if k is None:
+            k = torch.randint(0, self.schedule.number_steps + 1, (B,), device=target.device)
         eps = torch.randn_like(target)
 
         if self.mode == "explicit":
-            sigma_k = self.schedule.sigma(k, target.ndim, target.dtype)
+            sigma_k = self.schedule.sigma(k, target.ndim).to(dtype=target.dtype)
             is_zero = (k == 0).view(B, *([1] * (target.ndim - 1)))
             # k == 0: zero candidate -> predict clean target; k >= 1: noisy target -> predict eps
             u_in = torch.where(is_zero, torch.zeros_like(target), target + sigma_k * eps)
@@ -152,7 +154,7 @@ class PDERefiner(nn.Module):
     @torch.no_grad()
     def predict_step(self, u_prev: torch.Tensor, param: torch.Tensor | None = None) -> torch.Tensor:
         """Iterative (K + 1)-step refinement for one physical time step"""
-        B, K = u_prev.shape[0], self.schedule.num_steps
+        B, K = u_prev.shape[0], self.schedule.number_steps
         device = u_prev.device
 
         if self.mode == "explicit":
@@ -163,7 +165,7 @@ class PDERefiner(nn.Module):
             # Steps k = 1..K: re-noise with decreasing sigma_k and denoise low-amplitude errors
             for step in range(1, K + 1):
                 ks = torch.full((B,), step, dtype=torch.long, device=device)
-                sigma_k = self.schedule.sigma(ks, u_prev.ndim, u_prev.dtype)
+                sigma_k = self.schedule.sigma(ks, u_prev.ndim).to(dtype=u_prev.dtype)
                 u_noisy = u_hat + sigma_k * torch.randn_like(u_prev)
                 eps_hat = self._call_backbone(u_noisy, u_prev, ks, param)
                 u_hat = u_noisy - sigma_k * eps_hat
