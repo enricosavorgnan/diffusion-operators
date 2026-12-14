@@ -32,8 +32,8 @@ echo "Job ${SLURM_JOB_ID:-local} on $(hostname) | CPUs: ${OMP_NUM_THREADS} | Pyt
 # Ordered per system: ROM generates & caches each system's dataset first, then all models, then compare
 # SYSTEMS=("burgers" "kuramoto")
 SYSTEMS=("kuramoto")
-MODELS=("rom" "nirom" "autoencoder_rom" "fno" "deeponet" "unet" "fno_refiner" "deeponet_refiner" "unet_refiner" "compare")
-
+# MODELS=("rom" "nirom" "autoencoder_rom" "fno" "deeponet" "unet" "fno_refiner" "deeponet_refiner" "unet_refiner" "compare")
+MODELS=( "fno" "deeponet" "unet" "fno_refiner" "deeponet_refiner" "unet_refiner" "compare")
 for sys in "${SYSTEMS[@]}"; do
     for mdl in "${MODELS[@]}"; do
         cfg="exp/${sys}/${mdl}/config.yaml"
