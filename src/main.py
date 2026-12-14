@@ -1,119 +1,247 @@
+"""Minimal main entry point for training, evaluating, plotting, comparing, and saving PDE surrogates."""
 import argparse
+from pathlib import Path
 import numpy as np
-import sklearn as sk
+import torch
 import yaml
 
-from src.data import *
-from src.models import *
-from src.systems import *
-from src.train import *
-from src.compare import *
-from src.verify import *
-from src.vis import *
+from src.compare import compare
+from src.data import get_data
+from src.models.deeponet import DeepONetwork
+from src.models.fno import FourierNeuralOperator
+from src.models.gno import GraphNeuralOperator
+from src.models.refiner import PDERefiner
+from src.models.rom import AutoencoderROM, NIROM, QuadraticROM, ROM
+from src.models.unet import UNet
+from src.systems import AdvectionSystem, BurgersSystem, KuramotoSystem
+from src.train import evaluate, rollout, train
+from src.vis import plot_all
+
+SYSTEMS = {
+    "AdvectionSystem": AdvectionSystem,
+    "BurgersSystem": BurgersSystem,
+    "KuramotoSystem": KuramotoSystem,
+}
+
+MODELS = {
+    "ROM": ROM,
+    "NIROM": NIROM,
+    "QuadraticROM": QuadraticROM,
+    "AutoencoderROM": AutoencoderROM,
+    "DeepONetwork": DeepONetwork,
+    "FourierNeuralOperator": FourierNeuralOperator,
+    "GraphNeuralOperator": GraphNeuralOperator,
+    "UNet": UNet,
+}
 
 
-def main(config):
-    # Set seed
+def main(config: dict):
+    # Seed & Flags
     torch.manual_seed(config["seed"])
     np.random.seed(config["seed"])
 
-    # Define parameters
     mode = config["mode"]
     device = config["device"]
     verify = config["verification"]["do"]
     plot = config["plot"]["do"]
     save = config["save"]["do"]
 
-    # Todo: Define system
-    system_name = config["system"]["name"]
-    system_params = config["system"]["params"]
-    system = eval(system_name)(system_params)
+    # Build PDE system & data splits
+    system = SYSTEMS[config["system"]["name"]](config["system"]["params"])
+    data_train, data_val, data_test = get_data(system=system, params=config["data"])
 
-    # Todo: Define model
-    model_name = config["model"]["name"]
-    model_params = config["model"]["params"]
-    model = eval(model_name)(model_params).to(device)
+    if mode == "compare":
+        return {"compare_metrics": compare(config=config, system=system, data_test=data_test)}
 
-    # Todo: Compute data trajectories
-    data_train, data_val, data_test = get_data(system=system)
+    # Build model (+ optional PDE-Refiner wrapper)
+    model = MODELS[config["model"]["name"]](config["model"]["params"])
+    if config["model"]["refine"] is True:
+        model = PDERefiner(backbone=model, params=config["model"]["refiner_params"])
 
-    # Training / Evaluation / Comparison Pipeline
+    is_rom = isinstance(model, ROM)
+    if not is_rom:
+        model = model.to(device)
+
+    train_metrics = None
+    eval_metrics = None
+    u_pred = None
+
+    # Load checkpoint
     if mode == "load":
-        # Todo: Load checkpoints
-        pass
-    if mode == "train":
-        # Todo: Create train pipeline
-       pass
-    elif mode == "eval":
-        # Todo: Create eval pipeline
-        pass
-    elif mode == "compare":
-        # Todo: Create compare pipeline
-        # for comparing many models
-        pass
+        ckpt_path = Path(config["load"]["path"]) / config["load"]["checkpoint"]
+        if is_rom:
+            model.load(ckpt_path, system=system)
+        else:
+            ckpt = torch.load(ckpt_path, map_location=device, weights_only=False)
+            model.load_state_dict(ckpt["state_dict"])
 
-    # Verification / Uncertainty Quantification Pipeline
+    # Train / Fit
+    if mode == "train":
+        if is_rom:
+            if isinstance(model, (NIROM, AutoencoderROM)):
+                train_metrics = model.fit(system=system, snapshots=data_train["snapshots"], X_raw=data_train["X_raw"])
+            else:
+                train_metrics = model.fit(system=system, snapshots=data_train["snapshots"])
+        else:
+            train_metrics = train(system=system, model=model, train_data=data_train["loader"], val_data=data_val["loader"], params=config["train"])
+
+    # Evaluate (+ produce test trajectory 0 rollout for plotting)
+    if mode in ("train", "eval", "load"):
+        if is_rom:
+            n_saved = len(data_test["t"])
+            if isinstance(model, AutoencoderROM) and not model.do_intrusive:
+                u_pred, _, pred_info = model.predict(X_raw_test=data_test["X_raw"][:n_saved])
+            elif isinstance(model, NIROM) and not isinstance(model, AutoencoderROM):
+                u_pred, _, pred_info = model.predict(X_raw_test=data_test["X_raw"][:n_saved])
+            else:
+                u_pred, _, pred_info = model.predict(u0=data_test["u"][0, :, 0], peclet=float(data_test["params"][0]))
+            eval_metrics = model.compute_metrics(u_pred=u_pred, u_true=data_test["u"][0], fom_time=float(data_test["fom_times"][0]), rom_time=pred_info["Elapsed"])
+        else:
+            eval_metrics = evaluate(system=system, model=model, test_data=data_test["loader"], params=config["train"])
+            stride = config["data"]["stride"]
+            n_steps = data_test["u"][0, :, ::stride].shape[-1] - 1
+            u0 = torch.tensor(data_test["u"][0, :, 0], dtype=torch.float32).view(1, 1, -1)
+            cond = torch.tensor([[float(data_test["params"][0])]], dtype=torch.float32)
+            traj, _ = rollout(model, u0, n_steps=n_steps, cond=cond, s_out=data_train["s_out"], residual=config["data"]["residual"], device=device)
+            u_pred = traj[0, :, 0, :].cpu().numpy().T.astype(np.float64)
+
+    # Verification / Uncertainty Quantification pipeline
     if verify is True:
         # Todo: Create verification pipeline
         pass
 
     # Plotting pipeline
     if plot is True:
-        # Todo: Create plots
-        pass
+        stride = 1 if is_rom else config["data"]["stride"]
+        deim_ops = getattr(model, "_deim_ops", None)
+        plot_all(
+            out_dir=config["plot"]["out_dir"],
+            plots=config["plot"]["plots"],
+            x=system.x,
+            t=data_test["t"][::stride],
+            u_true=data_test["u"][0, :, ::stride],
+            u_pred=u_pred,
+            M=getattr(system, "M", None),
+            model=model.backbone if getattr(model, "is_refiner", False) else model,
+            train_metrics=train_metrics,
+            eigenvals=getattr(model, "eigenvals", None),
+            n_modes=getattr(model, "number_modes", None),
+            p_idx=deim_ops["p_idx"] if deim_ops is not None else None,
+            error_dict={"Proj": eval_metrics["projection_error"], "ROM": eval_metrics["rel_m_error"]} if is_rom and eval_metrics else None,
+        )
 
-    # Save results
+    # Save checkpoint
     if save is True:
-        # Todo: Save
-        pass
+        save_dir = Path(config["save"]["path"])
+        save_dir.mkdir(parents=True, exist_ok=True)
+        ckpt_path = save_dir / config["save"]["checkpoint"]
+        if is_rom:
+            model.save(ckpt_path)
+        else:
+            torch.save({"state_dict": model.state_dict(), "s_out": data_train["s_out"], "config": config}, ckpt_path)
 
-    return
-
+    return {"train_metrics": train_metrics, "eval_metrics": eval_metrics}
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="PDE-Refiner implementation")
-    parser.add_argument("--config", type=str, default="config.yaml", help="Path to config file")
+    parser = argparse.ArgumentParser(description="SciML Surrogate & PDE-Refiner Pipeline")
+    parser.add_argument("--config", type=str, default=None, help="Path to YAML config file")
     args = parser.parse_args()
 
+    # Brief, complete smoke-test config (fast in space, time, and params; tests full pipeline)
     config = {
-        "mode": "train",            # train | load | eval | compare
-        "seed": 42,                 # Random seed for reproducibility
-        "device": "xpu",            # cuda | xpu | cpu
+        "mode": "train",                                    # train | load | eval | compare
+        "seed": 42,
+        "device": "cpu",                                    # cuda | xpu | cpu
         "data": {
-
+            "load": {
+                "do_load": False,
+                "path": None
+            },
+            "force_recompute": False,
+            "n_train": 3,
+            "n_val": 1,
+            "n_test": 1,
+            "batch_size": 16,
+            "stride": 1,
+            "residual": True,
         },
         "system": {
-            "name": "SomeName",
+            "name": "BurgersSystem",                        # BurgersSystem | KuramotoSystem | AdvectionSystem
             "params": {
-
-            }
+                "seed": 42,
+                "n_samples": 5,
+                "dt": 5e-4,                                 # Stable for nx=65 (h=1/64), Pe>=50: h^2*Pe/6 = 2.0e-3
+                "t_final": 0.25,
+                "dtau": 0.01,                               # 26 snapshots per trajectory
+                "peclet_range": (50.0, 120.0),
+                "initial_condition": {
+                    "type": "gaussian",
+                    "x0_range": (0.2, 0.25),
+                    "w0_range": (0.04, 0.05),
+                },
+                "FEM": {
+                    "domain": (0.0, 1.0),
+                    "number_points": 65,                    # 63 interior DOFs (fast smoke mesh)
+                },
+            },
         },
         "model": {
-            "name": "SomeModelName",
-            "refine": False
+            "name": "ROM",                                  # ROM | NIROM | AutoencoderROM | DeepONetwork | FourierNeuralOperator | UNet
+            "refine": False,
+            "params": {
+                "number_modes": 6,
+                "basis_mode": "POD",
+                "deim_use": True,
+                "deim_modes": 10,
+            },
+            "refiner_params": {
+                "mode": "v_pred",                           # v_pred | explicit
+                "number_refinement_steps": 2,
+                "min_noise_variance": 1e-4,
+            },
+        },
+        "train": {
+            "device": "cpu",
+            "number_epochs": 5,
+            "lr": 1e-3,
+            "lr_min": 1e-5,
+            "weight_decay": 1e-5,
+            "grad_clip": 1.0,
+            "loss": "mse",                                  # mse | rel_l2
+            "eval_every": 5,
+            "ema_decay": 0.99,
+            "restore_best": True,
+            "verbose": True,
         },
         "verification": {
-            "do": True,             # True | False
-            "name": "SomeVerifyName"
+            "do": False,
+            "name": "bound",
         },
         "plot": {
-            "do": True,             # True | False
-            "plots": [1, 2, 3]
+            "do": True,
+            "out_dir": "results/smoke_burgers_deim",
+            "plots": "all",                                 # "all" or list of plot IDs e.g. [1, 2, 3, 10, 11]
+        },
+        "compare": {
+            "paths": "results/checkpoints",                 # folder or explicit list of .npz/.pt paths
+            "out_dir": "results/comparison",
+            "plots": [2, 3, 4, 5, 6, 13, 14],
         },
         "load": {
-            "path": "results/",
+            "path": "results/checkpoints",
+            "checkpoint": "burgers_deim.npz",
         },
         "save": {
-            "do": True,             # True | False
-            "path": "results/",
-            "checkpoint": "model.pt"
-        }
-
+            "do": True,
+            "path": "results/checkpoints",
+            "checkpoint": "burgers_deim.npz",
+        },
     }
+
     if args.config is not None:
-        config = yaml.safe_load(open(args.config, "r"))
+        with open(args.config, "r", encoding="utf-8") as f:
+            config = yaml.safe_load(f)
 
-    main(config=config)
-
-
+    results = main(config=config)
+    print("Done! Eval metrics:", {k: (round(v, 5) if isinstance(v, float) else type(v).__name__) for k, v in results["eval_metrics"].items()})
