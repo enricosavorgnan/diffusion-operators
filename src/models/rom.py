@@ -1,4 +1,5 @@
 """Reduced-Order Model pipelines"""
+import json
 from pathlib import Path
 import time
 import numpy as np
@@ -284,6 +285,8 @@ class ROM:
         path.parent.mkdir(parents=True, exist_ok=True)
 
         payload = {
+            "model_name": np.array(type(self).__name__),
+            "params_json": np.array(json.dumps(self.params, default=str)),
             "V": self.V,
             "eigenvals": self.eigenvals,
             "number_modes": np.array(self.number_modes, dtype=int),
@@ -446,7 +449,9 @@ class NIROM(ROM):
         path = Path(path)
         path.parent.mkdir(parents=True, exist_ok=True)
 
-        payload = {"V": self.V,
+        payload = {"model_name": np.array(type(self).__name__),
+                   "params_json": np.array(json.dumps(self.params, default=str)),
+                   "V": self.V,
                    "eigenvals": self.eigenvals,
                    "number_modes": np.array(self.number_modes, dtype=int),
                    "regressor_type": np.array(self.regressor_type),
@@ -697,6 +702,8 @@ class AutoencoderROM(nn.Module, NIROM):
         path.parent.mkdir(parents=True, exist_ok=True)
 
         payload = {
+            "model_name": type(self).__name__,
+            "params": self.params,
             "state_dict": self.state_dict(),
             "r_pod": self.r_pod,
             "latent_dim": self.latent_dim,
