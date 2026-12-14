@@ -95,35 +95,42 @@ def evaluate(system: System | None,
     m_denominator_sq = 0.0
     n_samples = 0
 
+    rng_devices = [device.index if device.index is not None else torch.cuda.current_device()] if device.type == "cuda" else []
+    rng_ctx = torch.random.fork_rng(devices=rng_devices) if is_refiner else contextlib.nullcontext()
+
     t_start = time.perf_counter()
-    for batch in test_data:
-        u_prev, target, cond = _unpack_batch(batch, device)
-        B = target.shape[0]
-
+    with rng_ctx:
         if is_refiner:
-            loss = model.compute_loss(target, u_prev, cond)
-            pred = model.predict_step(u_prev, cond)
-        else:
-            pred = model.predict_step(u_prev, cond) if hasattr(model, "predict_step") else model(u_prev, cond)
-            loss = _rel_l2_loss(pred, target) if loss_type == "rel_l2" else F.mse_loss(pred, target)
+            torch.manual_seed(0)
+        for batch in test_data:
+            u_prev, target, cond = _unpack_batch(batch, device)
+            B = target.shape[0]
 
-        difference = pred - target
-        total_loss += float(loss.item()) * B
-        total_mse_sum += float(torch.sum(difference ** 2).item())
-        total_elems += difference.numel()
+            if is_refiner:
+                K = model.schedule.number_steps
+                loss = sum(model.compute_loss(target, u_prev, cond, k=torch.full((B,), kv, dtype=torch.long, device=device)) for kv in range(K + 1)) / (K + 1)
+                pred = model.predict_step(u_prev, cond)
+            else:
+                pred = model.predict_step(u_prev, cond) if hasattr(model, "predict_step") else model(u_prev, cond)
+                loss = _rel_l2_loss(pred, target) if loss_type == "rel_l2" else F.mse_loss(pred, target)
 
-        difference_flat = difference.reshape(B, -1)
-        target_flat = target.reshape(B, -1)
-        batch_rel = torch.linalg.vector_norm(difference_flat, dim=-1) / (torch.linalg.vector_norm(target_flat, dim=-1) + 1e-8)
-        rel_l2_sum += float(torch.sum(batch_rel).item())
-        max_abs = max(max_abs, float(torch.max(torch.abs(difference)).item()))
+            difference = pred - target
+            total_loss += float(loss.item()) * B
+            total_mse_sum += float(torch.sum(difference ** 2).item())
+            total_elems += difference.numel()
 
-        if use_m_norm and system.M.shape[0] == diff.shape[-1]:
-            d_np = difference.detach().cpu().numpy().reshape(-1, difference.shape[-1])
-            t_np = target.detach().cpu().numpy().reshape(-1, target.shape[-1])
-            m_numerator_sq += float(np.sum(d_np * (d_np @ system.M)))
-            m_denominator_sq += float(np.sum(t_np * (t_np @ system.M)))
-        n_samples += B
+            difference_flat = difference.reshape(B, -1)
+            target_flat = target.reshape(B, -1)
+            batch_rel = torch.linalg.vector_norm(difference_flat, dim=-1) / (torch.linalg.vector_norm(target_flat, dim=-1) + 1e-8)
+            rel_l2_sum += float(torch.sum(batch_rel).item())
+            max_abs = max(max_abs, float(torch.max(torch.abs(difference)).item()))
+
+            if use_m_norm and system.M.shape[0] == difference.shape[-1]:
+                d_np = difference.detach().cpu().numpy().reshape(-1, difference.shape[-1])
+                t_np = target.detach().cpu().numpy().reshape(-1, target.shape[-1])
+                m_numerator_sq += float(np.sum(d_np * (d_np @ system.M)))
+                m_denominator_sq += float(np.sum(t_np * (t_np @ system.M)))
+            n_samples += B
 
     eval_time = time.perf_counter() - t_start
     metrics = {"loss": total_loss / max(1, n_samples),
@@ -180,8 +187,9 @@ def train(system: System | None,
         ctx = ema.apply(model) if ema is not None else contextlib.nullcontext()
         with ctx:
             val_metrics = evaluate(system, model, val_data, params)
-            if val_metrics["loss"] < best_val_loss:
-                best_val_loss = val_metrics["loss"]
+            val_score = val_metrics["mse"] if is_refiner else val_metrics["loss"]
+            if val_score < best_val_loss:
+                best_val_loss = val_score
                 best_step = step_idx
                 best_state = copy.deepcopy(model.state_dict())
         eval_steps.append(step_idx)
