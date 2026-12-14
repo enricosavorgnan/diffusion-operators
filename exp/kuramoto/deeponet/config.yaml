@@ -44,20 +44,20 @@ model:
     number_basis_functions: 64
     branch_number_points: 256
     branch_hidden_dim:
+    - 64
     - 128
-    - 128
-    - 128
+    - 256
     branch_output_dim: 64
     trunk_hidden_dim:
+    - 64
     - 128
-    - 128
-    - 128
+    - 256
     trunk_output_dim: 64
     domain:
     - 0.0
     - 64.0
     do_periodic: true
-    n_fourier: 12
+    n_fourier: 36
 verification:
   do: false
   name: bound

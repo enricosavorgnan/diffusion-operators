@@ -1,0 +1,79 @@
+mode: train
+seed: 42
+device: cpu
+data:
+  load:
+    do_load: true
+    path: exp/kuramoto/data/kuramoto_dataset_128.npz
+  force_recompute: false
+  n_train: 96
+  n_val: 16
+  n_test: 16
+  train_t_final: 50.0
+  batch_size: 64
+  stride: 1
+  residual: true
+system:
+  name: KuramotoSystem
+  params:
+    seed: 42
+    n_samples: 128
+    dt: 0.02
+    t_final: 120.0
+    dtau: 0.4
+    warmup_steps: 1000
+    zero_mean: true
+    nu_range:
+    - 0.8
+    - 1.2
+    initial_condition:
+      type: fourier
+      n_modes: 10
+    Spectral:
+      domain:
+      - 0.0
+      - 64.0
+      number_points: 256
+model:
+  name: UNet
+  refine: true
+  params:
+    in_channels: 2
+    out_channels: 1
+    number_system_params: 2
+    cond_encoding_size: 8
+    channels:
+    - 32
+    - 64
+    - 128
+    blocks_per_level: 2
+    do_periodic: true
+  refiner_params:
+    mode: v_pred
+    number_refinement_steps: 3
+    min_noise_variance: 1.0e-05
+verification:
+  do: false
+  name: bound
+plot:
+  do: true
+  out_dir: exp/kuramoto/unet_refiner/fig
+  plots: all
+load:
+  path: exp/kuramoto/unet_refiner
+  checkpoint: unet_refiner.pt
+save:
+  do: true
+  path: exp/kuramoto/unet_refiner
+  checkpoint: unet_refiner.pt
+train:
+  device: cpu
+  number_epochs: 300
+  lr: 0.0002
+  lr_min: 1.0e-06
+  weight_decay: 1.0e-05
+  grad_clip: 1.0
+  loss: mse
+  eval_every: 1000
+  ema_decay: 0.995
+  restore_best: true

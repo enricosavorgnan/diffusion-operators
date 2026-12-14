@@ -63,7 +63,7 @@ class RefinerSchedule(nn.Module):
         om_ab = self._gather(self.one_minus_alphas_cumprod, s, target.ndim)
         return torch.sqrt(ab) * eps - torch.sqrt(om_ab) * target
 
-    def ddpm_step(self, y_noisy: torch.Tensor, v_pred: torch.Tensor, k: torch.Tensor) -> torch.Tensor:
+    def ddpm_step(self, y_noisy: torch.Tensor, v_pred: torch.Tensor, k: torch.Tensor, return_u_hat: bool = False):
         """One reverse DDPM step from refinement index k -> k + 1 (s -> s - 1)."""
         B = y_noisy.shape[0]
         s = self.number_steps - k
@@ -86,7 +86,8 @@ class RefinerSchedule(nn.Module):
 
         # On the final step k == K (s == 0), return the clean denoised estimate u_hat directly
         is_final = (k == self.number_steps).view(B, *([1] * (y_noisy.ndim - 1)))
-        return torch.where(is_final, u_hat, y_prev)
+        y_next = torch.where(is_final, u_hat, y_prev)
+        return (y_next, u_hat) if return_u_hat else y_next
 
 
 class PDERefiner(nn.Module):
@@ -152,15 +153,18 @@ class PDERefiner(nn.Module):
         return F.mse_loss(pred, supervised_target)
 
     @torch.no_grad()
-    def predict_step(self, u_prev: torch.Tensor, param: torch.Tensor | None = None) -> torch.Tensor:
-        """Iterative (K + 1)-step refinement for one physical time step"""
+    def predict_step(self, u_prev: torch.Tensor, param: torch.Tensor | None = None, return_intermediates: bool = False):
+        """Iterative (K + 1)-step refinement for one physical time step."""
         B, K = u_prev.shape[0], self.schedule.number_steps
         device = u_prev.device
+        intermediates = []
 
         if self.mode == "explicit":
             # Step k = 0: initial MSE prediction from zero candidate
             k0 = torch.zeros(B, dtype=torch.long, device=device)
             u_hat = self._call_backbone(torch.zeros_like(u_prev), u_prev, k0, param)
+            if return_intermediates:
+                intermediates.append(u_hat)
 
             # Steps k = 1..K: re-noise with decreasing sigma_k and denoise low-amplitude errors
             for step in range(1, K + 1):
@@ -169,15 +173,21 @@ class PDERefiner(nn.Module):
                 u_noisy = u_hat + sigma_k * torch.randn_like(u_prev)
                 eps_hat = self._call_backbone(u_noisy, u_prev, ks, param)
                 u_hat = u_noisy - sigma_k * eps_hat
-            return u_hat
+                if return_intermediates:
+                    intermediates.append(u_hat)
+            return (u_hat, intermediates) if return_intermediates else u_hat
 
         # v_pred DDPM reverse chain: start from pure Gaussian noise y_0 ~ N(0, I)
         y = torch.randn_like(u_prev)
         for step in range(0, K + 1):
             ks = torch.full((B,), step, dtype=torch.long, device=device)
             v_pred = self._call_backbone(y, u_prev, ks, param)
-            y = self.schedule.ddpm_step(y, v_pred, ks)
-        return y
+            if return_intermediates:
+                y, u_hat = self.schedule.ddpm_step(y, v_pred, ks, return_u_hat=True)
+                intermediates.append(u_hat)
+            else:
+                y = self.schedule.ddpm_step(y, v_pred, ks)
+        return (y, intermediates) if return_intermediates else y
 
 
     def forward(self, u_prev: torch.Tensor, param: torch.Tensor | None = None) -> torch.Tensor:

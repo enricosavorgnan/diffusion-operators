@@ -44,7 +44,7 @@ model:
     number_system_params: 2
     cond_encoding_size: 8
     width: 64
-    fourier_number_modes: 32
+    fourier_number_modes: 36
     fourier_number_layers: 4
     domain:
     - 0.0
@@ -54,7 +54,7 @@ model:
   refiner_params:
     mode: v_pred
     number_refinement_steps: 3
-    min_noise_variance: 1.0e-05
+    min_noise_variance: 1.0e-07
 verification:
   do: false
   name: bound
@@ -71,7 +71,7 @@ save:
   checkpoint: fno_refiner.pt
 train:
   device: cpu
-  number_epochs: 300
+  number_epochs: 500
   lr: 0.0002
   lr_min: 1.0e-06
   weight_decay: 1.0e-05

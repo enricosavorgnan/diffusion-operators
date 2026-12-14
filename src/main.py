@@ -122,15 +122,31 @@ def main(config: dict):
     if plot is True:
         stride = 1 if is_rom else config["data"]["stride"]
         deim_ops = getattr(model, "_deim_ops", None)
+        u_true_plot = data_test["u"][0, :, ::stride]
+        step_preds, sigmas = None, None
+        if getattr(model, "is_refiner", False) and u_true_plot.shape[-1] >= 2:
+            model.eval()
+            u_prev_t = torch.tensor(u_true_plot[:, -2], dtype=torch.float32, device=device).view(1, 1, -1)
+            cond_t = torch.tensor([[float(data_test["params"][0])]], dtype=torch.float32, device=device)
+            _, inter = model.predict_step(u_prev_t, cond_t, return_intermediates=True)
+            s_out = data_train["s_out"]
+            residual = config["data"]["residual"]
+            step_preds = [
+                (u_true_plot[:, -2] + s_out * p_k[0, 0].cpu().numpy()) if residual else p_k[0, 0].cpu().numpy()
+                for p_k in inter
+            ]
+            sigmas = model.schedule.sigmas.detach().cpu().numpy()
         plot_all(
             out_dir=config["plot"]["out_dir"],
             plots=config["plot"]["plots"],
             x=system.x,
             t=data_test["t"][::stride],
-            u_true=data_test["u"][0, :, ::stride],
+            u_true=u_true_plot,
             u_pred=u_pred,
             M=getattr(system, "M", None),
             model=model.backbone if getattr(model, "is_refiner", False) else model,
+            step_preds=step_preds,
+            sigmas=sigmas,
             train_metrics=train_metrics,
             eigenvals=getattr(model, "eigenvals", None),
             n_modes=getattr(model, "number_modes", None),

@@ -46,6 +46,7 @@ model:
     - 32
     - 64
     - 128
+    - 64
     blocks_per_level: 2
     do_periodic: true
 verification:

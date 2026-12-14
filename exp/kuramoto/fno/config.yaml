@@ -44,7 +44,7 @@ model:
     number_system_params: 1
     cond_encoding_size: 8
     width: 64
-    fourier_number_modes: 32
+    fourier_number_modes: 36
     fourier_number_layers: 4
     domain:
     - 0.0

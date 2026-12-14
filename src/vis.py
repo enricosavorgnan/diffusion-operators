@@ -4,7 +4,7 @@ import numpy as np
 import matplotlib.pyplot as plt
 
 DPI = 240
-CMAP = "Blues"
+CMAP = "inferno"
 PALETTE = {
     "blue": "#2B5B84",
     "amber": "#D9822B",
@@ -254,20 +254,47 @@ def plot_06_spectrum(out_dir: Path, u_true, u_pred) -> list[Path]:
     return saved
 
 
-def plot_07_refiner_steps(out_dir: Path, u_true_step, step_preds: list[np.ndarray], sigmas: np.ndarray):
-    """07: PDE-Refiner spectral error per step k = 0..K and noise schedule."""
+def plot_07_refiner_steps(out_dir: Path, u_true_step, step_preds: list[np.ndarray], sigmas: np.ndarray) -> list[Path]:
+    """07: PDE-Refiner spectrum |FFT(pred_k)|, spectral error per step k = 0..K, and noise schedule."""
     nx = u_true_step.shape[0]
     ks = np.arange(nx // 2 + 1)
     colors = plt.cm.Blues(np.linspace(0.35, 0.95, len(step_preds)))
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10.5, 3.6), constrained_layout=True)
-    for k, (pred_k, col) in enumerate(zip(step_preds, colors)):
-        err_k = np.abs(np.fft.rfft(pred_k - u_true_step) / nx)
-        ax1.semilogy(ks, err_k + 1e-16, color=col, label=f"k={k}")
-    ax1.set(title="Refiner Spectral Error", xlabel="Wavenumber k", ylabel="|FFT(err)|")
-    ax1.legend(frameon=False, fontsize=8)
-    ax2.semilogy(np.arange(len(sigmas)), np.maximum(sigmas, 1e-16), "o-", color=PALETTE["blue"])
-    ax2.set(title="Refiner Noise Schedule", xlabel="Step k", ylabel="sigma_k")
-    return _save(fig, out_dir, "07_refiner_steps.png")
+    ft_true = np.abs(np.fft.rfft(u_true_step) / nx)
+    ft_preds = [np.abs(np.fft.rfft(pred_k) / nx) for pred_k in step_preds]
+    ft_errs = [np.abs(np.fft.rfft(pred_k - u_true_step) / nx) for pred_k in step_preds]
+
+    def _draw_spec(ax):
+        ax.semilogy(ks, ft_true + 1e-16, color=PALETTE["charcoal"], ls="--", lw=1.8, zorder=5, label="FOM")
+        for k, (ft_k, col) in enumerate(zip(ft_preds, colors)):
+            ax.semilogy(ks, ft_k + 1e-16, color=col, ls="-", label=f"k={k}")
+        ax.set(title="Refiner Spectrum", xlabel="Wavenumber k", ylabel="Amplitude")
+        ax.legend(frameon=False, fontsize=8)
+
+    def _draw_err(ax):
+        for k, (err_k, col) in enumerate(zip(ft_errs, colors)):
+            ax.semilogy(ks, err_k + 1e-16, color=col, ls="-", label=f"k={k}")
+        ax.set(title="Refiner Spectral Error", xlabel="Wavenumber k", ylabel="|FFT(err)|")
+        ax.legend(frameon=False, fontsize=8)
+
+    def _draw_sched(ax):
+        ax.semilogy(np.arange(len(sigmas)), np.maximum(sigmas, 1e-16), "o-", color=PALETTE["blue"])
+        ax.set(title="Refiner Noise Schedule", xlabel="Step k", ylabel="sigma_k")
+
+    fig, (ax1, ax2, ax3) = plt.subplots(1, 3, figsize=(13.5, 3.6), constrained_layout=True)
+    _draw_spec(ax1)
+    _draw_err(ax2)
+    _draw_sched(ax3)
+    saved = [_save(fig, out_dir, "07_refiner_steps.png")]
+
+    for draw_fn, fname in [
+        (_draw_spec, "07a_refiner_spectrum.png"),
+        (_draw_err, "07b_refiner_spectral_error.png"),
+        (_draw_sched, "07c_refiner_noise_schedule.png"),
+    ]:
+        fig_s, ax_s = plt.subplots(figsize=(6.0, 3.6), constrained_layout=True)
+        draw_fn(ax_s)
+        saved.append(_save(fig_s, out_dir, fname))
+    return saved
 
 
 def plot_08_operator_diag(out_dir: Path, model, x=None):
@@ -430,7 +457,7 @@ def plot_all(out_dir: str | Path, plots="all", **ctx) -> list[Path]:
     if 6 in selected and has_field:
         saved.extend(plot_06_spectrum(out, ctx["u_true"], ctx["u_pred"]))
     if 7 in selected and all(k in ctx and ctx[k] is not None for k in ("u_true", "step_preds", "sigmas")):
-        saved.append(plot_07_refiner_steps(out, ctx["u_true"][:, -1], ctx["step_preds"], ctx["sigmas"]))
+        saved.extend(plot_07_refiner_steps(out, ctx["u_true"][:, -1], ctx["step_preds"], ctx["sigmas"]))
     if 8 in selected and ctx.get("model") is not None:
         res = plot_08_operator_diag(out, ctx["model"], ctx.get("x"))
         if res is not None:
