@@ -5,6 +5,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 
+
 class SpectralConv1d(nn.Module):
     """1D Fourier integral layer, keeping only modes {0, ..., K_max-1}"""
 
@@ -60,18 +61,31 @@ class FourierNeuralOperator(nn.Module):
 
         # Domain parameters
         self.x_min, self.x_max = params["domain"]
-        self.L = x_max - x_min
+        self.L = self.x_max - self.x_min
 
         # Periodic correction flag
         self.periodic = params["do_periodic"]
         self.padding = 0 if self.periodic else params["padding"]
         coord_dim = 2 if self.periodic else 1
 
-        # Lifting layer P
-        self.lift = nn.Conv1d(self.in_channels + coord_dim + self.number_system_params, self.width, kernel_size=1)
+        # Lifting layer P (conditioning is injected per layer via FiLM)
+        self.lift = nn.Conv1d(self.in_channels + coord_dim, self.width, kernel_size=1)
+
+        # Sinusoidal conditioning embedding + per-layer FiLM for PDE params and refiner step k
+        if self.number_system_params > 0:
+            n_freqs = int(params.get("cond_encoding_size", 8))
+            self.register_buffer("cond_freqs", torch.exp(torch.linspace(math.log(0.05), math.log(20.0), n_freqs)))
+            cond_in = self.number_system_params * (1 + 2 * n_freqs)
+            cond_dim = max(64, self.width * 2)
+            self.cond_mlp = nn.Sequential(nn.Linear(cond_in, cond_dim), nn.GELU(), nn.Linear(cond_dim, cond_dim))
+            self.film_layers = nn.ModuleList([nn.Linear(cond_dim, 2 * self.width) for _ in range(self.fourier_layers)])
+        else:
+            self.register_buffer("cond_freqs", None)
+            self.cond_mlp = None
+            self.film_layers = None
 
         # Fourier layers
-        self.convs = nn.ModuleList([SpectralConv1d(self.width, self.width, self.modes) for _ in range(self.fourier_layers)])
+        self.convs = nn.ModuleList([SpectralConv1d(self.width, self.width, self.fourier_modes) for _ in range(self.fourier_layers)])
         self.skips = nn.ModuleList([nn.Conv1d(self.width, self.width, kernel_size=1) for _ in range(self.fourier_layers)])
         self.activation = nn.GELU()
 
@@ -87,14 +101,23 @@ class FourierNeuralOperator(nn.Module):
                         x_grid: torch.Tensor | None = None) -> torch.Tensor:
         """Build spatial coordinate channels of shape (B, 2, M) if periodic else (B, 1, M)."""
         if x_grid is None:
-            if self.periodic: x_norm = torch.arange(M, device=self.device, dtype=torch.float64) / M
-            else: x_norm = torch.linspace(0.0, 1.0, M, device=self.device, dtype=torch.float64)
-        else: x_norm = (x_grid.to(device=self.device, dtype=torch.float64).reshape(-1) - self.x_min) / self.L
+            if self.periodic: x_norm = torch.arange(M, device=self.device, dtype=torch.float32) / M
+            else: x_norm = torch.linspace(0.0, 1.0, M, device=self.device, dtype=torch.float32)
+        else: x_norm = (x_grid.to(device=self.device, dtype=torch.float32).reshape(-1) - self.x_min) / self.L
         x_norm = x_norm.view(1, 1, M).expand(B, 1, M)
 
         if not self.periodic: return x_norm
         angles = 2.0 * math.pi * x_norm
         return torch.cat([torch.cos(angles), torch.sin(angles)], dim=1)
+
+
+    def _embed_cond(self, param: torch.Tensor | None, B: int, device: torch.device, dtype: torch.dtype) -> torch.Tensor | None:
+        if self.cond_mlp is None:
+            return None
+        p = torch.zeros(B, self.number_system_params, device=device, dtype=dtype) if param is None else param.to(device=device, dtype=dtype).reshape(B, -1)
+        angles = p.unsqueeze(-1) * self.cond_freqs.to(device=device, dtype=dtype).view(1, 1, -1)
+        feat = torch.cat([p.unsqueeze(-1), torch.sin(angles), torch.cos(angles)], dim=-1).reshape(B, -1)
+        return self.cond_mlp(feat)
 
 
     def forward(self,
@@ -110,26 +133,28 @@ class FourierNeuralOperator(nn.Module):
         Returns:
             (B, out_channels, M) if x is 3D, or (B, M) if x is 2D and out_channels == 1.
         """
-        if x.ndim == 2: x = x.unsqueeze(1)
+        was_2d = x.ndim == 2
+        if was_2d: x = x.unsqueeze(1)
         B, _, M = x.shape
 
-        # Assemble input channels
-        features = [x, self._coord_features(B, M, x.device, x.dtype, x_grid)]
-        if param is not None:
-            p = param.to(device=x.device, dtype=x.dtype).reshape(B, -1, 1).expand(B, -1, M)
-            features.append(p)
+        # Assemble input channels and FiLM conditioning
+        coords = self._coord_features(B, M, x_grid).to(device=x.device, dtype=x.dtype)
+        c_emb = self._embed_cond(param, B, x.device, x.dtype)
 
         # Lift
-        v = self.lift(torch.cat(feats, dim=1))
+        v = self.lift(torch.cat([x, coords], dim=1))
 
         # Pad non-periodic domains before FFT so boundary discontinuity does not wrap around
         if self.padding > 0:
             v = F.pad(v, (0, self.padding))
 
-        # Apply Fourier layers
+        # Apply Fourier layers with per-layer FiLM modulation
         for idx, (conv, skip) in enumerate(zip(self.convs, self.skips)):
             v_next = conv(v) + skip(v)
-            v = self.activation(v_next) if idx < self.n_layers - 1 else v_next
+            if c_emb is not None:
+                gamma, beta = self.film_layers[idx](F.gelu(c_emb)).chunk(2, dim=-1)
+                v_next = (1.0 + gamma.unsqueeze(-1)) * v_next + beta.unsqueeze(-1)
+            v = self.activation(v_next) if idx < self.fourier_layers - 1 else v_next
 
         # Crop to original domain
         if self.padding > 0:
@@ -137,7 +162,7 @@ class FourierNeuralOperator(nn.Module):
 
         # Project
         out = self.project(v)
-        return out.squeeze(1) if (x.ndim == 2 and self.out_channels == 1) else out
+        return out.squeeze(1) if (was_2d and self.out_channels == 1) else out
 
     def predict_step(self, x: torch.Tensor, cond: torch.Tensor | None = None) -> torch.Tensor:
         """Uniform single-step interface shared with DeepONetwork and PDERefiner."""

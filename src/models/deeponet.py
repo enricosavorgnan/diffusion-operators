@@ -2,6 +2,7 @@
 import math
 import torch
 import torch.nn as nn
+import torch.nn.functional as F
 
 
 
@@ -25,7 +26,7 @@ class DeepONetwork(nn.Module):
 
         # Domain
         self.x_min, self.x_max = params["domain"]
-        self.L = x_max - x_min
+        self.L = self.x_max - self.x_min
 
         # Periodic correction flag
         self.periodic = params["do_periodic"]
@@ -47,18 +48,28 @@ class DeepONetwork(nn.Module):
             grid = torch.as_tensor(x_grid, dtype=torch.float32).reshape(-1)
         self.register_buffer("default_psi", grid)
 
-        # Branch Net
-        branch_in_dim = self.in_channels * self.branch_number_points + self.number_system_params
-        layers = [nn.Linear(branch_in_dim, branch_hidden_dim[0]), nn.GELU()]
-        for i in range(depth - 1):
-            layers += [nn.Linear(branch_hidden_dim[i+1], branch_hidden_dim[i+2]), nn.GELU()]
-        layers.append(nn.Linear(branch_hidden_dim[-1], branch_output_dim))
-        self.branch = nn.Sequential(*layers)
+        # Branch Net (conditioning is injected per hidden layer via FiLM)
+        branch_in_dim = self.in_channels * self.branch_number_points
+        dims = [branch_in_dim] + list(branch_hidden_dim) + [branch_output_dim]
+        self.branch_layers = nn.ModuleList([nn.Linear(dims[i], dims[i + 1]) for i in range(len(dims) - 1)])
+
+        # Sinusoidal conditioning embedding + per-layer FiLM for PDE params and refiner step k
+        if self.number_system_params > 0:
+            n_freqs = int(params.get("cond_encoding_size", 8))
+            self.register_buffer("cond_freqs", torch.exp(torch.linspace(math.log(0.05), math.log(20.0), n_freqs)))
+            cond_in = self.number_system_params * (1 + 2 * n_freqs)
+            cond_dim = max(64, branch_hidden_dim[0])
+            self.cond_mlp = nn.Sequential(nn.Linear(cond_in, cond_dim), nn.GELU(), nn.Linear(cond_dim, cond_dim))
+            self.film_layers = nn.ModuleList([nn.Linear(cond_dim, 2 * h_dim) for h_dim in branch_hidden_dim])
+        else:
+            self.register_buffer("cond_freqs", None)
+            self.cond_mlp = None
+            self.film_layers = None
 
         # Trunk Net
         layers = [nn.Linear(trunk_in_dim, trunk_hidden_dim[0]), nn.GELU()]
-        for i in range(depth - 1):
-            layers += [nn.Linear(trunk_hidden_dim[i + 1], trunk_hidden_dim[i + 2]), nn.GELU()]
+        for i in range(len(trunk_hidden_dim) - 1):
+            layers += [nn.Linear(trunk_hidden_dim[i], trunk_hidden_dim[i + 1]), nn.GELU()]
         layers.append(nn.Linear(trunk_hidden_dim[-1], trunk_output_dim))
         self.trunk = nn.Sequential(*layers)
 
@@ -68,10 +79,19 @@ class DeepONetwork(nn.Module):
 
     def _encode_coords(self, psi: torch.Tensor) -> torch.Tensor:
         """Normalize psi to [0, 1]; apply periodic Fourier embedding when periodic=True."""
-        psi_norm = ((psi.reshape(-1, 1) - self.x_min) / self.L).to(evice=self.bias.device, dtype=self.bias.dtype)
+        psi_norm = ((psi.reshape(-1, 1) - self.x_min) / self.L).to(device=self.bias.device, dtype=self.bias.dtype)
         if not self.periodic: return psi_norm                                         # (q, 1)
         angles = psi_norm * self.freqs.view(1, -1)                  # (q, n_fourier)
         return torch.cat([torch.cos(angles), torch.sin(angles)], dim=-1)  # (q, 2 * n_fourier)
+
+
+    def _embed_cond(self, param: torch.Tensor | None, B: int, device: torch.device, dtype: torch.dtype) -> torch.Tensor | None:
+        if self.cond_mlp is None:
+            return None
+        p = torch.zeros(B, self.number_system_params, device=device, dtype=dtype) if param is None else param.to(device=device, dtype=dtype).reshape(B, -1)
+        angles = p.unsqueeze(-1) * self.cond_freqs.to(device=device, dtype=dtype).view(1, 1, -1)
+        feat = torch.cat([p.unsqueeze(-1), torch.sin(angles), torch.cos(angles)], dim=-1).reshape(B, -1)
+        return self.cond_mlp(feat)
 
 
     def forward(self,
@@ -88,13 +108,18 @@ class DeepONetwork(nn.Module):
             (B, 1, q) if x is 3D, or (B, q) if x is 2D.
         """
         B = x.shape[0]
-        branch_in = x.reshape(B, -1)                                # (B, in_channels * m_sensors)
+        h = x.reshape(B, -1)                                        # (B, in_channels * m_sensors)
+        c_emb = self._embed_cond(param, B, x.device, x.dtype)
 
-        if param is not None:
-            branch_in = torch.cat([branch_in, param.reshape(B, -1)], dim=-1)
+        for idx, lin in enumerate(self.branch_layers[:-1]):
+            h = lin(h)
+            if c_emb is not None:
+                gamma, beta = self.film_layers[idx](F.gelu(c_emb)).chunk(2, dim=-1)
+                h = (1.0 + gamma) * h + beta
+            h = F.gelu(h)
+        b = self.branch_layers[-1](h)                               # (B, p_basis)
 
         coords = self.default_psi if psi is None else psi
-        b = self.branch(branch_in)                                  # (B, p_basis)
         t = self.trunk(self._encode_coords(coords))                 # (q, p_basis)
 
         out = torch.einsum("bp,qp->bq", b, t) + self.bias           # (B, q)
