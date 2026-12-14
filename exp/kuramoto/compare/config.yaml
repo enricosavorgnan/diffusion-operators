@@ -1,0 +1,67 @@
+mode: compare
+seed: 42
+device: cpu
+data:
+  load:
+    do_load: true
+    path: exp/kuramoto/data/kuramoto_dataset_128.npz
+  force_recompute: false
+  n_train: 96
+  n_val: 16
+  n_test: 16
+  train_t_final: 50.0
+  batch_size: 64
+  stride: 1
+  residual: true
+system:
+  name: KuramotoSystem
+  params:
+    seed: 42
+    n_samples: 128
+    dt: 0.02
+    t_final: 120.0
+    dtau: 0.4
+    warmup_steps: 1000
+    zero_mean: true
+    nu_range:
+    - 0.8
+    - 1.2
+    initial_condition:
+      type: fourier
+      n_modes: 10
+    Spectral:
+      domain:
+      - 0.0
+      - 64.0
+      number_points: 256
+compare:
+  paths:
+  - exp/kuramoto/rom/rom.npz
+  - exp/kuramoto/nirom/nirom.npz
+  - exp/kuramoto/autoencoder_rom/autoencoder_rom.pt
+  - exp/kuramoto/fno/fno.pt
+  - exp/kuramoto/deeponet/deeponet.pt
+  - exp/kuramoto/unet/unet.pt
+  - exp/kuramoto/fno_refiner/fno_refiner.pt
+  - exp/kuramoto/deeponet_refiner/deeponet_refiner.pt
+  - exp/kuramoto/unet_refiner/unet_refiner.pt
+  out_dir: exp/kuramoto/compare/fig
+  plots:
+  - 2
+  - 3
+  - 4
+  - 5
+  - 6
+  - 13
+  - 14
+verification:
+  do: false
+  name: bound
+plot:
+  do: false
+  out_dir: exp/kuramoto/compare/fig
+  plots: []
+save:
+  do: false
+  path: exp/kuramoto/compare
+  checkpoint: ''
