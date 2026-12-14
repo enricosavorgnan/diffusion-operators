@@ -52,6 +52,8 @@ class StepDataset(Dataset):
 
 def _generate_or_load_raw(system: System, params: dict) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     """Run FOM solver for all sampled trajectories, or load from .npz cache if available."""
+    path, force_recompute = None, False
+
     if params["load"]["do_load"] is True:
         path = params["load"]["path"]
         force_recompute = params["force_recompute"]
@@ -130,7 +132,12 @@ def get_data(system: System, params: dict | None = None) -> tuple[dict, dict, di
     s_va = slice(n_tr, n_tr + n_va)
     s_te = slice(n_tr + n_va, n_tr + n_va + n_te)
 
-    data_train = _build_split_dict(u_all[s_tr], param_all[s_tr], t, fom_times[s_tr])
+    train_t_final = cfg.get("train_t_final")
+    if train_t_final is not None:
+        t_mask = t <= float(train_t_final) + 1e-9
+        data_train = _build_split_dict(u_all[s_tr][:, :, t_mask], param_all[s_tr], t[t_mask], fom_times[s_tr])
+    else:
+        data_train = _build_split_dict(u_all[s_tr], param_all[s_tr], t, fom_times[s_tr])
     data_val = _build_split_dict(u_all[s_va], param_all[s_va], t, fom_times[s_va])
     data_test = _build_split_dict(u_all[s_te], param_all[s_te], t, fom_times[s_te])
 
