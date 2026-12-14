@@ -1,0 +1,17 @@
+============================================================
+[2026-12-14 15:00:04] Job 2163374 on genoa013.hpc.rd.areasciencepark.it | CPUs: 16 | Config: exp/kuramoto/compare/config.yaml
+============================================================
+System is ready.
+Data is loaded.
+Model                  Type                     RelErr    t_09    t_08   Speedup    Params
+------------------------------------------------------------------------------------------
+rom                    ROM                   3.696e+00    1.20    2.40      0.6x      6144
+nirom                  NIROM                 2.019e+01    0.00    0.00     46.9x     35520
+autoencoder_rom        AutoencoderROM        1.378e+00    0.00    0.00      4.9x     24016
+fno                    FourierNeuralOperator  7.359e-01   53.60   67.60      2.8x   1158785
+deeponet               DeepONetwork          8.380e+03    6.40    8.00     28.6x    236545
+unet                   UNet                  8.364e-01   50.80   60.00      2.9x    595169
+fno_refiner            FourierNeuralOperator+Refiner  9.280e-01   58.00   65.20      0.7x   1161025
+deeponet_refiner       DeepONetwork+Refiner  2.078e+03    4.40    6.00      6.3x    271489
+unet_refiner           UNet+Refiner          6.380e-01   67.60   72.00      0.7x    597441
+Comparison is complete.

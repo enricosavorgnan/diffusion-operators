@@ -1,0 +1,13 @@
+============================================================
+[2026-12-14 12:50:39] Job 2163365 on genoa001.hpc.rd.areasciencepark.it | CPUs: 16 | Config: exp/kuramoto/rom/config.yaml
+============================================================
+System is ready.
+Data is loaded.
+Model is built.
+Total Energy: 0.9616373427763476
+Training is complete.
+Evaluation is complete.
+Plots are saved.
+Checkpoint is saved.
+Done! Eval metrics: {'rel_m_error': 3.21571, 'rel_m_error_t': 'ndarray', 'projection_error': 0.32178, 'mse': 19.43655, 'rel_l2_error': 3.21571, 'max_abs_error': 28.37766, 'ortho_error': 0.0, 'speedup': 0.45022}
+[2026-12-14 12:50:50] Completed exp/kuramoto/rom/config.yaml

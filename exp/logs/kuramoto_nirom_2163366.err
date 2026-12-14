@@ -1,0 +1,2 @@
+/orfeo/cephfs/scratch/dssc/enricosavorgnan/2026-refiner/src/vis.py:313: UserWarning: No artists with labels found to put in legend.  Note that artists whose label start with an underscore are ignored when legend() is called with no argument.
+  ax.legend(frameon=False, fontsize=8.5)

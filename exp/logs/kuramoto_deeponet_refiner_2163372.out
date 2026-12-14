@@ -1,0 +1,69 @@
+============================================================
+[2026-12-14 13:48:54] Job 2163372 on genoa006.hpc.rd.areasciencepark.it | CPUs: 16 | Config: exp/kuramoto/deeponet_refiner/config.yaml
+============================================================
+System is ready.
+Data is loaded.
+Model is built.
+[Step  1000/56400] train_loss=8.962e-01 | val_loss=9.707e-01 | val_rel_l2=9.447e-01 | lr=2.00e-04
+[Step  2000/56400] train_loss=8.645e-01 | val_loss=9.195e-01 | val_rel_l2=8.416e-01 | lr=1.99e-04
+[Step  3000/56400] train_loss=8.477e-01 | val_loss=8.976e-01 | val_rel_l2=7.912e-01 | lr=1.99e-04
+[Step  4000/56400] train_loss=8.092e-01 | val_loss=8.838e-01 | val_rel_l2=7.591e-01 | lr=1.98e-04
+[Step  5000/56400] train_loss=7.340e-01 | val_loss=8.752e-01 | val_rel_l2=7.386e-01 | lr=1.96e-04
+[Step  6000/56400] train_loss=8.073e-01 | val_loss=8.698e-01 | val_rel_l2=7.256e-01 | lr=1.94e-04
+[Step  7000/56400] train_loss=7.711e-01 | val_loss=8.653e-01 | val_rel_l2=7.138e-01 | lr=1.93e-04
+[Step  8000/56400] train_loss=8.572e-01 | val_loss=8.607e-01 | val_rel_l2=7.029e-01 | lr=1.90e-04
+[Step  9000/56400] train_loss=7.823e-01 | val_loss=8.576e-01 | val_rel_l2=6.943e-01 | lr=1.88e-04
+[Step 10000/56400] train_loss=7.871e-01 | val_loss=8.551e-01 | val_rel_l2=6.872e-01 | lr=1.85e-04
+[Step 11000/56400] train_loss=8.779e-01 | val_loss=8.519e-01 | val_rel_l2=6.788e-01 | lr=1.82e-04
+[Step 12000/56400] train_loss=8.081e-01 | val_loss=8.490e-01 | val_rel_l2=6.707e-01 | lr=1.79e-04
+[Step 13000/56400] train_loss=7.777e-01 | val_loss=8.463e-01 | val_rel_l2=6.629e-01 | lr=1.75e-04
+[Step 14000/56400] train_loss=7.718e-01 | val_loss=8.442e-01 | val_rel_l2=6.563e-01 | lr=1.71e-04
+[Step 15000/56400] train_loss=7.038e-01 | val_loss=8.426e-01 | val_rel_l2=6.514e-01 | lr=1.67e-04
+[Step 16000/56400] train_loss=7.178e-01 | val_loss=8.407e-01 | val_rel_l2=6.454e-01 | lr=1.63e-04
+[Step 17000/56400] train_loss=7.766e-01 | val_loss=8.390e-01 | val_rel_l2=6.398e-01 | lr=1.59e-04
+[Step 18000/56400] train_loss=7.804e-01 | val_loss=8.376e-01 | val_rel_l2=6.349e-01 | lr=1.54e-04
+[Step 19000/56400] train_loss=8.210e-01 | val_loss=8.362e-01 | val_rel_l2=6.301e-01 | lr=1.49e-04
+[Step 20000/56400] train_loss=7.974e-01 | val_loss=8.346e-01 | val_rel_l2=6.258e-01 | lr=1.44e-04
+[Step 21000/56400] train_loss=7.752e-01 | val_loss=8.336e-01 | val_rel_l2=6.219e-01 | lr=1.39e-04
+[Step 22000/56400] train_loss=8.409e-01 | val_loss=8.322e-01 | val_rel_l2=6.174e-01 | lr=1.34e-04
+[Step 23000/56400] train_loss=6.753e-01 | val_loss=8.314e-01 | val_rel_l2=6.150e-01 | lr=1.29e-04
+[Step 24000/56400] train_loss=7.964e-01 | val_loss=8.298e-01 | val_rel_l2=6.100e-01 | lr=1.24e-04
+[Step 25000/56400] train_loss=7.865e-01 | val_loss=8.285e-01 | val_rel_l2=6.050e-01 | lr=1.18e-04
+[Step 26000/56400] train_loss=7.373e-01 | val_loss=8.273e-01 | val_rel_l2=6.017e-01 | lr=1.13e-04
+[Step 27000/56400] train_loss=8.346e-01 | val_loss=8.266e-01 | val_rel_l2=5.989e-01 | lr=1.07e-04
+[Step 28000/56400] train_loss=7.475e-01 | val_loss=8.254e-01 | val_rel_l2=5.949e-01 | lr=1.02e-04
+[Step 29000/56400] train_loss=7.226e-01 | val_loss=8.245e-01 | val_rel_l2=5.916e-01 | lr=9.61e-05
+[Step 30000/56400] train_loss=7.808e-01 | val_loss=8.239e-01 | val_rel_l2=5.893e-01 | lr=9.05e-05
+[Step 31000/56400] train_loss=8.271e-01 | val_loss=8.229e-01 | val_rel_l2=5.858e-01 | lr=8.50e-05
+[Step 32000/56400] train_loss=8.212e-01 | val_loss=8.220e-01 | val_rel_l2=5.830e-01 | lr=7.96e-05
+[Step 33000/56400] train_loss=7.582e-01 | val_loss=8.210e-01 | val_rel_l2=5.794e-01 | lr=7.42e-05
+[Step 34000/56400] train_loss=6.795e-01 | val_loss=8.204e-01 | val_rel_l2=5.768e-01 | lr=6.89e-05
+[Step 35000/56400] train_loss=7.917e-01 | val_loss=8.197e-01 | val_rel_l2=5.741e-01 | lr=6.37e-05
+[Step 36000/56400] train_loss=7.960e-01 | val_loss=8.188e-01 | val_rel_l2=5.707e-01 | lr=5.86e-05
+[Step 37000/56400] train_loss=7.929e-01 | val_loss=8.180e-01 | val_rel_l2=5.684e-01 | lr=5.37e-05
+[Step 38000/56400] train_loss=7.858e-01 | val_loss=8.176e-01 | val_rel_l2=5.666e-01 | lr=4.88e-05
+[Step 39000/56400] train_loss=6.961e-01 | val_loss=8.169e-01 | val_rel_l2=5.640e-01 | lr=4.42e-05
+[Step 40000/56400] train_loss=7.350e-01 | val_loss=8.164e-01 | val_rel_l2=5.625e-01 | lr=3.97e-05
+[Step 41000/56400] train_loss=7.312e-01 | val_loss=8.160e-01 | val_rel_l2=5.608e-01 | lr=3.54e-05
+[Step 42000/56400] train_loss=8.616e-01 | val_loss=8.154e-01 | val_rel_l2=5.583e-01 | lr=3.13e-05
+[Step 43000/56400] train_loss=7.254e-01 | val_loss=8.148e-01 | val_rel_l2=5.564e-01 | lr=2.75e-05
+[Step 44000/56400] train_loss=7.455e-01 | val_loss=8.146e-01 | val_rel_l2=5.554e-01 | lr=2.38e-05
+[Step 45000/56400] train_loss=7.265e-01 | val_loss=8.142e-01 | val_rel_l2=5.540e-01 | lr=2.04e-05
+[Step 46000/56400] train_loss=6.741e-01 | val_loss=8.139e-01 | val_rel_l2=5.530e-01 | lr=1.72e-05
+[Step 47000/56400] train_loss=6.422e-01 | val_loss=8.137e-01 | val_rel_l2=5.519e-01 | lr=1.43e-05
+[Step 48000/56400] train_loss=7.978e-01 | val_loss=8.134e-01 | val_rel_l2=5.510e-01 | lr=1.17e-05
+[Step 49000/56400] train_loss=7.930e-01 | val_loss=8.133e-01 | val_rel_l2=5.505e-01 | lr=9.33e-06
+[Step 50000/56400] train_loss=8.141e-01 | val_loss=8.131e-01 | val_rel_l2=5.498e-01 | lr=7.26e-06
+[Step 51000/56400] train_loss=6.344e-01 | val_loss=8.131e-01 | val_rel_l2=5.499e-01 | lr=5.47e-06
+[Step 52000/56400] train_loss=7.108e-01 | val_loss=8.130e-01 | val_rel_l2=5.492e-01 | lr=3.97e-06
+[Step 53000/56400] train_loss=7.435e-01 | val_loss=8.129e-01 | val_rel_l2=5.492e-01 | lr=2.78e-06
+[Step 54000/56400] train_loss=7.856e-01 | val_loss=8.128e-01 | val_rel_l2=5.487e-01 | lr=1.89e-06
+[Step 55000/56400] train_loss=8.227e-01 | val_loss=8.129e-01 | val_rel_l2=5.491e-01 | lr=1.30e-06
+[Step 56000/56400] train_loss=7.705e-01 | val_loss=8.128e-01 | val_rel_l2=5.487e-01 | lr=1.02e-06
+[Step 56400/56400] train_loss=8.001e-01 | val_loss=8.128e-01 | val_rel_l2=5.486e-01 | lr=1.00e-06
+Training is complete.
+Evaluation is complete.
+Plots are saved.
+Checkpoint is saved.
+Done! Eval metrics: {'loss': 0.80181, 'mse': 0.24796, 'rel_l2': 0.52781, 'max_abs_error': 4.66, 'eval_time_s': 0.79254, 'ms_per_sample': 0.16511, 'rel_m_error': 0.51194}
+[2026-12-14 13:55:41] Completed exp/kuramoto/deeponet_refiner/config.yaml

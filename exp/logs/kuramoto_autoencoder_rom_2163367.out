@@ -1,0 +1,13 @@
+============================================================
+[2026-12-14 12:50:50] Job 2163367 on genoa002.hpc.rd.areasciencepark.it | CPUs: 16 | Config: exp/kuramoto/autoencoder_rom/config.yaml
+============================================================
+System is ready.
+Data is loaded.
+Model is built.
+Total Energy: 0.9993837867074322
+Training is complete.
+Evaluation is complete.
+Plots are saved.
+Checkpoint is saved.
+Done! Eval metrics: {'rel_m_error': 1.61226, 'rel_m_error_t': 'ndarray', 'projection_error': 0.04561, 'mse': 4.88579, 'rel_l2_error': 1.61226, 'max_abs_error': 6.0086, 'ortho_error': 0.0, 'speedup': 1.22314}
+[2026-12-14 13:16:36] Completed exp/kuramoto/autoencoder_rom/config.yaml

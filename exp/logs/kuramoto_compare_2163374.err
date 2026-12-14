@@ -1,0 +1,7 @@
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/orfeo/cephfs/scratch/dssc/enricosavorgnan/2026-refiner/src/main.py", line 257, in <module>
+    print("Done! Eval metrics:", {k: (round(v, 5) if isinstance(v, float) else type(v).__name__) for k, v in results["eval_metrics"].items()})
+                                                                                                             ~~~~~~~^^^^^^^^^^^^^^^^
+KeyError: 'eval_metrics'
