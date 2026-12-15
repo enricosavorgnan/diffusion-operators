@@ -1,2 +1,7 @@
 ./docs
 ./agentexp/kuramoto/data/*.npz
+
+__pycache__/
+*.py[cod]
+exp/logs/*.out
+exp/logs/*.err
