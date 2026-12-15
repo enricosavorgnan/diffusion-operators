@@ -5,7 +5,7 @@ data:
   load:
     do_load: true
     path: exp/kuramoto/data/kuramoto_dataset_128.npz
-  force_recompute: false
+  force_recompute: true
   n_train: 96
   n_val: 16
   n_test: 16
