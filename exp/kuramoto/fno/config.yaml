@@ -4,7 +4,7 @@ device: cpu
 data:
   load:
     do_load: true
-    path: exp/kuramoto/data/kuramoto_dataset_128.npz
+    path: exp/kuramoto/data/kuramoto_dataset_176.npz
   force_recompute: true
   n_train: 128
   n_val: 24
