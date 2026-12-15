@@ -1,5 +1,6 @@
 """Minimal main entry point for training, evaluating, plotting, comparing, and saving PDE surrogates."""
 import argparse
+import json
 from pathlib import Path
 import numpy as np
 import torch
@@ -15,6 +16,7 @@ from src.models.rom import AutoencoderROM, NIROM, QuadraticROM, ROM
 from src.models.unet import UNet
 from src.systems import AdvectionSystem, BurgersSystem, KuramotoSystem
 from src.train import evaluate, rollout, train
+from src.verify.ball import run_sample_conformal
 from src.vis import plot_all
 
 SYSTEMS = {
@@ -69,6 +71,7 @@ def main(config: dict):
 
     train_metrics = None
     eval_metrics = None
+    verify_results = None
     u_pred = None
 
     # Load checkpoint
@@ -115,7 +118,34 @@ def main(config: dict):
 
     # Verification / Uncertainty Quantification pipeline
     if verify is True:
-        # Todo: Create verification pipeline
+        v_cfg = config["verification"]
+        v_name = v_cfg.get("name", "ball")
+        if v_name == "ball":
+            verify_results = run_sample_conformal(
+                model=model,
+                system=system,
+                data_cal=data_val,
+                data_test=data_test,
+                data_params=config["data"],
+                verify_params=v_cfg,
+                s_out=data_train["s_out"],
+                device=device,
+            )
+            for fam in ("pointwise", "functional"):
+                for tag, stats in verify_results["summary"][fam].items():
+                    print(
+                        f"UQ [{fam} | {tag}]: cov={stats['empirical_coverage']:.3f} "
+                        f"(swap={stats['swap_coverage_mean']:.3f}±{stats['swap_coverage_std']:.3f}), "
+                        f"q={stats['q_hat']:.3f} (k={stats['k_idx']}/{verify_results['n_cal']}), "
+                        f"mean_r={stats['mean_radius']:.4f}",
+                        flush=True,
+                    )
+            summary_dir = Path(config["plot"]["out_dir"]) if plot else Path(config["save"]["path"])
+            summary_dir.mkdir(parents=True, exist_ok=True)
+            with open(summary_dir / "verification_summary.json", "w", encoding="utf-8") as f:
+                json.dump(verify_results["summary"], f, indent=2)
+        else:
+            raise ValueError(f"Unknown verification method: {v_name}")
         print("Verification is complete.", flush=True)
 
     # Plotting pipeline
@@ -152,6 +182,11 @@ def main(config: dict):
             n_modes=getattr(model, "number_modes", None),
             p_idx=deim_ops["p_idx"] if deim_ops is not None else None,
             error_dict={"Proj": eval_metrics["projection_error"], "ROM": eval_metrics["rel_m_error"]} if is_rom and eval_metrics else None,
+            u_mean=verify_results["u_test_mean"][0] if verify_results is not None else None,
+            u_std=verify_results["u_test_std"][0] if verify_results is not None else None,
+            uq_times=verify_results["uq_times"] if verify_results is not None else None,
+            true_times=verify_results["true_times"] if verify_results is not None else None,
+            verify_results=verify_results,
         )
         print("Plots are saved.", flush=True)
 
@@ -166,7 +201,11 @@ def main(config: dict):
             torch.save({"state_dict": model.state_dict(), "s_out": data_train["s_out"], "config": config}, ckpt_path)
         print("Checkpoint is saved.", flush=True)
 
-    return {"train_metrics": train_metrics, "eval_metrics": eval_metrics}
+    return {
+        "train_metrics": train_metrics,
+        "eval_metrics": eval_metrics,
+        "verify_metrics": verify_results["summary"] if verify_results is not None else None,
+    }
 
 
 if __name__ == "__main__":

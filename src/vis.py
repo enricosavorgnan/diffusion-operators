@@ -1,6 +1,7 @@
 """Compact, publication-grade visualization suite (14 numbered plots, single & multi-model, 240 dpi)."""
 from pathlib import Path
 import numpy as np
+from matplotlib.colors import to_rgb
 import matplotlib.pyplot as plt
 
 DPI = 240
@@ -446,13 +447,126 @@ def plot_14_metrics_bars(out_dir: Path, summaries: list[dict]):
     return _save(fig, out_dir, "14_metrics_bars.png")
 
 
+def _fill_union_of_balls(ax, x, u_sorted: np.ndarray, r: np.ndarray, color, alpha: float, bg_rgb, zorder: float, label: str | None = None):
+    """Shade the exact 1D union of intervals U_j [u_j(x) - r(x), u_j(x) + r(x)] with uniform alpha."""
+    lo, hi = u_sorted[0] - r, u_sorted[-1] + r
+    ax.fill_between(x, lo, hi, color=color, alpha=alpha, linewidth=0.0, zorder=zorder, label=label)
+    for j in range(u_sorted.shape[0] - 1):
+        g_lo = u_sorted[j] + r
+        g_hi = u_sorted[j + 1] - r
+        gap = g_hi > g_lo
+        if np.any(gap):
+            ax.fill_between(x, g_lo, g_hi, where=gap, color=bg_rgb, alpha=1.0, linewidth=0.0, zorder=zorder + 0.05)
+
+
+def plot_15_conformal_snapshots(out_dir: Path, x, t, u_true, u_samples, pt_levels: dict, n_slices: int = 5) -> list[Path]:
+    """15: Certified Sample-Based Conformal (Union of Balls) snapshots, combined + per-slice (15a..15e)."""
+    idxs = np.unique(np.linspace(0, len(t) - 1, n_slices, dtype=int))
+    # Sort alphas ascending so widest guarantee (e.g. 95%, alpha=0.05) is drawn first (outermost)
+    ordered = sorted(pt_levels.items(), key=lambda kv: kv[0])
+    base_rgb = np.array(to_rgb(PALETTE["blue"]))
+    band_alphas = np.linspace(0.18, 0.36, max(1, len(ordered)))
+
+    def _draw_slice(ax, idx, show_labels=True):
+        u_s = np.sort(u_samples[:, :, idx], axis=0)                                     # (M, N_x)
+        bg_rgb = np.array([1.0, 1.0, 1.0])
+        for rank, (alpha, lv) in enumerate(ordered):
+            rad = lv["radii_test"][0, :, idx] if lv["radii_test"].ndim == 3 else lv["radii_test"][:, idx]
+            if not np.all(np.isfinite(rad)):
+                continue
+            cov_pct = int(round((1.0 - alpha) * 100))
+            a_val = float(band_alphas[rank])
+            lbl = f"{cov_pct}% Conformal Bound" if show_labels else None
+            _fill_union_of_balls(ax, x, u_s, rad, PALETTE["blue"], a_val, bg_rgb, zorder=1.0 + rank * 0.2, label=lbl)
+            bg_rgb = (1.0 - a_val) * bg_rgb + a_val * base_rgb
+
+        # Individual sampled Refiner trajectories (thin continuous lines)
+        for j in range(u_samples.shape[0]):
+            lbl = f"Samples (M={u_samples.shape[0]})" if (show_labels and j == 0) else None
+            ax.plot(x, u_samples[j, :, idx], color=PALETTE["blue"], ls="-", lw=0.75, alpha=0.40, zorder=3.5, label=lbl)
+        # Representative prediction (sample 0, continuous) and FOM (dashed)
+        ax.plot(x, u_samples[0, :, idx], color=PALETTE["blue"], ls="-", lw=1.4, zorder=4.2, label="Pred (sample 0)" if show_labels else None)
+        ax.plot(x, u_true[:, idx], color=PALETTE["charcoal"], ls="--", lw=1.7, zorder=5.5, label="FOM" if show_labels else None)
+
+    n_panels = len(idxs)
+    fig, axes = plt.subplots(1, n_panels, figsize=(3.5 * n_panels, 3.8), sharey=True, constrained_layout=True)
+    axes = np.atleast_1d(axes)
+    for i, (ax, idx) in enumerate(zip(axes, idxs)):
+        _draw_slice(ax, idx, show_labels=(i == 0))
+        ax.set(title=f"t={t[idx]:.2f}", xlabel="x")
+        if i == 0:
+            ax.set_ylabel("u(x, t)")
+    handles, labels = axes[0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="outside upper center", ncol=min(len(labels), 5), frameon=False, fontsize=8.5)
+    saved = [_save(fig, out_dir, "15_conformal_snapshots.png")]
+
+    for i, idx in enumerate(idxs):
+        fig_s, ax_s = plt.subplots(figsize=(7.2, 3.8), constrained_layout=True)
+        _draw_slice(ax_s, idx, show_labels=True)
+        ax_s.set(title=f"Conformal Prediction Bound (t={t[idx]:.2f})", xlabel="x", ylabel="u(x, t)")
+        ax_s.legend(frameon=False, ncol=2, fontsize=8.2)
+        saved.append(_save(fig_s, out_dir, f"15{chr(ord('a') + i)}_conformal_t{i}.png"))
+    return saved
+
+
+def plot_16_conformal_tube(out_dir: Path, t, min_err_fn, fn_levels: dict, M=None) -> list[Path]:
+    """16: Functional (M-norm/L2) certified radius r_t vs. nearest-sample error + coverage audit."""
+    ordered = sorted(fn_levels.items(), key=lambda kv: kv[0])
+    ylabel = "M-Norm Error / Radius" if M is not None else "L2 Error / Radius"
+    cols = [PALETTE["amber"], PALETTE["blue"], PALETTE["sage"], PALETTE["coral"]]
+
+    def _draw_tube(ax):
+        err0 = np.maximum(min_err_fn[0] if min_err_fn.ndim == 2 else min_err_fn, 1e-16)
+        ax.semilogy(t[1:], err0[1:], color=PALETTE["charcoal"], ls="--", lw=1.7, zorder=5, label="Min Sample Error")
+        for idx, (alpha, lv) in enumerate(ordered):
+            rad0 = lv["radii_test"][0] if lv["radii_test"].ndim == 2 else lv["radii_test"]
+            if not np.all(np.isfinite(rad0[1:])):
+                continue
+            cov_pct = int(round((1.0 - alpha) * 100))
+            col = cols[idx % len(cols)]
+            ax.semilogy(t[1:], np.maximum(rad0[1:], 1e-16), color=col, ls="-", lw=1.8, label=f"{cov_pct}% Radius (q={lv['q_hat']:.2f})")
+            ax.fill_between(t[1:], 1e-16, np.maximum(rad0[1:], 1e-16), color=col, alpha=0.10)
+        ax.set(title="Time-Adaptive Certified Radius", xlabel="t", ylabel=ylabel)
+        ax.legend(frameon=False, fontsize=8.2)
+
+    def _draw_cov(ax):
+        labels_c = [f"{int(round((1.0 - a) * 100))}%" for a, _ in ordered]
+        targets = [1.0 - a for a, _ in ordered]
+        emp = [lv["empirical_coverage"] for _, lv in ordered]
+        sw_m = [lv["swap_coverage_mean"] for _, lv in ordered]
+        sw_s = [lv["swap_coverage_std"] for _, lv in ordered]
+        xpos = np.arange(len(ordered))
+        w = 0.28
+        ax.bar(xpos - w / 2, emp, width=w, color=PALETTE["blue"], label="Test Split")
+        ax.bar(xpos + w / 2, sw_m, width=w, yerr=sw_s, capsize=3, color=PALETTE["sage"], alpha=0.85, label="Cross-Swap Mean±Std")
+        for x0, tgt in zip(xpos, targets):
+            ax.hlines(tgt, x0 - 0.35, x0 + 0.35, colors=PALETTE["coral"], linestyles="--", lw=1.5, label="Target 1-α" if x0 == 0 else None)
+        ax.set_xticks(xpos, labels_c)
+        ax.set(title="Simultaneous Trajectory Coverage", xlabel="Target Guarantee", ylabel="Empirical Coverage", ylim=(0.0, 1.08))
+        ax.legend(frameon=False, fontsize=8.2)
+
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11.2, 3.8), constrained_layout=True)
+    _draw_tube(ax1)
+    _draw_cov(ax2)
+    saved = [_save(fig, out_dir, "16_conformal_tube.png")]
+
+    fig_a, ax_a = plt.subplots(figsize=(6.8, 3.8), constrained_layout=True)
+    _draw_tube(ax_a)
+    saved.append(_save(fig_a, out_dir, "16a_conformal_radius.png"))
+
+    fig_b, ax_b = plt.subplots(figsize=(5.6, 3.8), constrained_layout=True)
+    _draw_cov(ax_b)
+    saved.append(_save(fig_b, out_dir, "16b_conformal_coverage.png"))
+    return saved
+
+
 def plot_all(out_dir: str | Path, plots="all", **ctx) -> list[Path]:
     """
-    Dispatch numbered plots (1..14) when `plots == "all"` or its integer ID is in `plots`.
+    Dispatch numbered plots (1..16) when `plots == "all"` or its integer ID is in `plots`.
     `u_pred` may be a single (nx, nt) array or a dict {model_name: (nx, nt)} for comparisons.
     """
     out = Path(out_dir)
-    selected = set(range(1, 15)) if plots == "all" else {int(i) for i in plots}
+    selected = set(range(1, 17)) if plots == "all" else {int(i) for i in plots}
     saved = []
 
     has_field = all(k in ctx and ctx[k] is not None for k in ("x", "t", "u_true", "u_pred"))
@@ -487,5 +601,15 @@ def plot_all(out_dir: str | Path, plots="all", **ctx) -> list[Path]:
         saved.append(plot_13_pareto(out, ctx["summaries"]))
     if 14 in selected and ctx.get("summaries"):
         saved.append(plot_14_metrics_bars(out, ctx["summaries"]))
+    vr = ctx.get("verify_results")
+    if vr is not None:
+        if 15 in selected and all(k in ctx and ctx[k] is not None for k in ("x", "t")):
+            saved.extend(plot_15_conformal_snapshots(
+                out, ctx["x"], vr["t"], vr["u_test_true"][0], vr["u_test_samples"][0], vr["pointwise"]["levels"]
+            ))
+        if 16 in selected:
+            saved.extend(plot_16_conformal_tube(
+                out, vr["t"], vr["functional"]["min_err_test"], vr["functional"]["levels"], ctx.get("M")
+            ))
 
     return saved

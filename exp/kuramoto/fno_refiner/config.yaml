@@ -56,8 +56,15 @@ model:
     number_refinement_steps: 3
     min_noise_variance: 1.0e-07
 verification:
-  do: false
-  name: bound
+  do: true
+  name: ball
+  alphas:
+  - 0.1
+  - 0.05
+  n_samples: 16
+  eps: 1.0e-04
+  batch_size: 64
+  n_swaps: 100
 plot:
   do: true
   out_dir: exp/kuramoto/fno_refiner/fig
@@ -79,4 +86,4 @@ train:
   loss: mse
   eval_every: 1000
   ema_decay: 0.995
-  restore_best: true
+  restore_best: false
