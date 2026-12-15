@@ -16,7 +16,7 @@ else
     SYSTEMS=("burgers" "kuramoto")
 fi
 
-ROM_MODELS=("rom" "nirom" "autoencoder_rom")
+# ROM_MODELS=("rom" "nirom" "autoencoder_rom")
 NO_MODELS=("fno" "deeponet" "unet" "fno_refiner" "deeponet_refiner" "unet_refiner")
 
 submit_job() {
