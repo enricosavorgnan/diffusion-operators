@@ -309,4 +309,5 @@ if __name__ == "__main__":
             config = yaml.safe_load(f)
 
     results = main(config=config)
-    print("Done! Eval metrics:", {k: (round(v, 5) if isinstance(v, float) else type(v).__name__) for k, v in results["eval_metrics"].items()})
+    if results.get("eval_metrics") is not None:
+        print("Done! Eval metrics:", {k: (round(v, 5) if isinstance(v, float) else type(v).__name__) for k, v in results["eval_metrics"].items()})

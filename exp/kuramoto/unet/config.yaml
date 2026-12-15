@@ -46,12 +46,12 @@ model:
     - 32
     - 64
     - 128
-    - 64
+    - 128
     blocks_per_level: 2
     do_periodic: true
 verification:
   do: false
-  name: bound
+  name: ball
 plot:
   do: true
   out_dir: exp/kuramoto/unet/fig
@@ -71,6 +71,6 @@ train:
   weight_decay: 1.0e-05
   grad_clip: 1.0
   loss: mse
-  eval_every: 500
+  eval_every: 1000
   ema_decay: 0.995
-  restore_best: true
+  restore_best: false

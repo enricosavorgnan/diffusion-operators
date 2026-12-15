@@ -41,9 +41,12 @@ class DeepONetwork(nn.Module):
             self.register_buffer("freqs", None)
             trunk_in_dim = 1
 
-        # Cache default evaluation Trunk grid
+        # Cache default evaluation Trunk grid (endpoint=False on periodic grids to match PseudoSpectral)
         if x_grid is None:
-            grid = torch.linspace(self.x_min, self.x_max, self.branch_number_points, dtype=torch.float32)
+            if self.periodic:
+                grid = self.x_min + torch.arange(self.branch_number_points, dtype=torch.float32) * (self.L / self.branch_number_points)
+            else:
+                grid = torch.linspace(self.x_min, self.x_max, self.branch_number_points, dtype=torch.float32)
         else:
             grid = torch.as_tensor(x_grid, dtype=torch.float32).reshape(-1)
         self.register_buffer("default_psi", grid)

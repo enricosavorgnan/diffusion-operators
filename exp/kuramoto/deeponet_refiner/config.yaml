@@ -41,18 +41,18 @@ model:
     in_channels: 2
     number_system_params: 2
     cond_encoding_size: 8
-    number_basis_functions: 64
+    number_basis_functions: 128
     branch_number_points: 256
     branch_hidden_dim:
-    - 64
-    - 128
     - 256
-    branch_output_dim: 64
+    - 384
+    - 384
+    branch_output_dim: 128
     trunk_hidden_dim:
-    - 64
-    - 128
     - 256
-    trunk_output_dim: 64
+    - 384
+    - 384
+    trunk_output_dim: 128
     domain:
     - 0.0
     - 64.0
@@ -61,7 +61,7 @@ model:
   refiner_params:
     mode: v_pred
     number_refinement_steps: 3
-    min_noise_variance: 1.0e-07
+    min_noise_variance: 5.0e-06
 verification:
   do: true
   name: ball
@@ -86,7 +86,7 @@ save:
 train:
   device: cpu
   number_epochs: 500
-  lr: 0.0002
+  lr: 0.0003
   lr_min: 1.0e-06
   weight_decay: 1.0e-05
   grad_clip: 1.0

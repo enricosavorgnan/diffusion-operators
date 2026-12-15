@@ -54,7 +54,7 @@ model:
   refiner_params:
     mode: v_pred
     number_refinement_steps: 3
-    min_noise_variance: 1.0e-07
+    min_noise_variance: 5.0e-06
 verification:
   do: true
   name: ball
@@ -79,7 +79,7 @@ save:
 train:
   device: cpu
   number_epochs: 500
-  lr: 0.0002
+  lr: 0.0003
   lr_min: 1.0e-06
   weight_decay: 1.0e-05
   grad_clip: 1.0

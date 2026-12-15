@@ -5,7 +5,7 @@ data:
   load:
     do_load: true
     path: exp/kuramoto/data/kuramoto_dataset_176.npz
-  force_recompute: true
+  force_recompute: false
   n_train: 128
   n_val: 24
   n_test: 24
@@ -53,7 +53,7 @@ model:
     padding: 0
 verification:
   do: false
-  name: bound
+  name: ball
 plot:
   do: true
   out_dir: exp/kuramoto/fno/fig
@@ -73,6 +73,6 @@ train:
   weight_decay: 1.0e-05
   grad_clip: 1.0
   loss: mse
-  eval_every: 500
+  eval_every: 1000
   ema_decay: 0.995
-  restore_best: true
+  restore_best: false
