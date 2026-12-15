@@ -1,2 +1,2 @@
 ./docs
-./agent
+./agentexp/kuramoto/data/*.npz
