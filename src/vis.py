@@ -13,7 +13,20 @@ PALETTE = {
     "charcoal": "#2A2A2A",
     "grid": "#D8D8D8",
 }
-_CYCLE = [PALETTE["blue"], PALETTE["coral"], PALETTE["sage"], PALETTE["amber"], "#6B4C9A", "#1F8A9C"]
+_CYCLE = [
+    PALETTE["blue"],
+    PALETTE["coral"],
+    PALETTE["sage"],
+    PALETTE["amber"],
+    "#6B4C9A",
+    "#1F8A9C",
+    "#C23B75",
+    "#7A8B2E",
+    "#8C564B",
+    "#E05A8D",
+    "#5A6B7C",
+    "#B59410",
+]
 
 plt.rcParams.update({
     "figure.facecolor": "white", "axes.facecolor": "white", "savefig.facecolor": "white",
@@ -42,7 +55,7 @@ def _as_dict(u_pred) -> dict[str, np.ndarray]:
 def _model_colors(n: int) -> list:
     if n <= len(_CYCLE):
         return _CYCLE[:n]
-    return list(plt.cm.Blues(np.linspace(0.35, 0.95, n)))
+    return [plt.cm.tab20(i % 20) for i in range(n)]
 
 
 def _pearson_curve(u_true: np.ndarray, u_pred: np.ndarray) -> np.ndarray:
@@ -420,13 +433,13 @@ def plot_14_metrics_bars(out_dir: Path, summaries: list[dict]):
     xpos = np.arange(len(names))
 
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11.0, 3.6), constrained_layout=True)
-    ax1.bar(xpos, errs, color=plt.cm.Blues(np.linspace(0.45, 0.9, len(names))))
+    ax1.bar(xpos, errs, color=_model_colors(len(names)))
     ax1.set_yscale("log")
     ax1.set_xticks(xpos, names, rotation=20, ha="right")
     ax1.set(title="Model Relative Error", ylabel="Rel Error")
 
-    ax2.bar(xpos, t08, color=plt.cm.Blues(0.45), label="r > 0.8")
-    ax2.bar(xpos, t09, color=plt.cm.Blues(0.85), label="r > 0.9")
+    ax2.bar(xpos, t08, color=PALETTE["amber"], alpha=0.65, label="r > 0.8")
+    ax2.bar(xpos, t09, color=PALETTE["blue"], label="r > 0.9")
     ax2.set_xticks(xpos, names, rotation=20, ha="right")
     ax2.set(title="High-Correlation Time", ylabel="Time")
     ax2.legend(frameon=False, fontsize=8.5)
