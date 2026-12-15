@@ -1,0 +1,15 @@
+Traceback (most recent call last):
+  File "<frozen runpy>", line 198, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "/orfeo/cephfs/scratch/dssc/enricosavorgnan/2026-refiner/src/main.py", line 272, in <module>
+    results = main(config=config)
+  File "/orfeo/cephfs/scratch/dssc/enricosavorgnan/2026-refiner/src/main.py", line 52, in main
+    data_train, data_val, data_test = get_data(system=system, params=config["data"])
+                                      ~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/orfeo/cephfs/scratch/dssc/enricosavorgnan/2026-refiner/src/data.py", line 130, in get_data
+    n_tr, n_va, n_te = _resolve_split_counts(len(u_all), cfg)
+                       ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^
+  File "/orfeo/cephfs/scratch/dssc/enricosavorgnan/2026-refiner/src/data.py", line 108, in _resolve_split_counts
+    assert n_tr + n_va + n_te <= n_total, "Requested split counts exceed total generated samples."
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Requested split counts exceed total generated samples.

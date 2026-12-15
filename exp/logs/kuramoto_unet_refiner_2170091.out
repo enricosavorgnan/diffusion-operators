@@ -1,0 +1,137 @@
+============================================================
+[2026-12-15 10:59:43] Job 2170091 on genoa001.hpc.rd.areasciencepark.it | CPUs: 16 | Config: exp/kuramoto/unet_refiner/config.yaml
+============================================================
+System is ready.
+Data is loaded.
+Model is built.
+[Step  1000/125000] train_loss=1.717e-01 | val_loss=1.913e-01 | val_rel_l2=9.027e-02 | lr=2.00e-04
+[Step  2000/125000] train_loss=1.324e-01 | val_loss=1.436e-01 | val_rel_l2=5.636e-02 | lr=2.00e-04
+[Step  3000/125000] train_loss=1.636e-01 | val_loss=1.298e-01 | val_rel_l2=4.671e-02 | lr=2.00e-04
+[Step  4000/125000] train_loss=1.252e-01 | val_loss=1.203e-01 | val_rel_l2=4.014e-02 | lr=1.99e-04
+[Step  5000/125000] train_loss=1.281e-01 | val_loss=1.136e-01 | val_rel_l2=3.475e-02 | lr=1.99e-04
+[Step  6000/125000] train_loss=1.135e-01 | val_loss=1.081e-01 | val_rel_l2=2.972e-02 | lr=1.99e-04
+[Step  7000/125000] train_loss=8.331e-02 | val_loss=1.053e-01 | val_rel_l2=2.777e-02 | lr=1.98e-04
+[Step  8000/125000] train_loss=1.354e-01 | val_loss=1.016e-01 | val_rel_l2=2.412e-02 | lr=1.98e-04
+[Step  9000/125000] train_loss=1.178e-01 | val_loss=9.985e-02 | val_rel_l2=2.326e-02 | lr=1.97e-04
+[Step 10000/125000] train_loss=1.196e-01 | val_loss=9.812e-02 | val_rel_l2=2.163e-02 | lr=1.97e-04
+[Step 11000/125000] train_loss=1.056e-01 | val_loss=9.693e-02 | val_rel_l2=2.035e-02 | lr=1.96e-04
+[Step 12000/125000] train_loss=1.067e-01 | val_loss=9.557e-02 | val_rel_l2=1.989e-02 | lr=1.96e-04
+[Step 13000/125000] train_loss=1.193e-01 | val_loss=9.454e-02 | val_rel_l2=1.906e-02 | lr=1.95e-04
+[Step 14000/125000] train_loss=1.086e-01 | val_loss=9.318e-02 | val_rel_l2=1.801e-02 | lr=1.94e-04
+[Step 15000/125000] train_loss=8.713e-02 | val_loss=9.278e-02 | val_rel_l2=1.796e-02 | lr=1.93e-04
+[Step 16000/125000] train_loss=7.758e-02 | val_loss=9.110e-02 | val_rel_l2=1.666e-02 | lr=1.92e-04
+[Step 17000/125000] train_loss=9.859e-02 | val_loss=9.096e-02 | val_rel_l2=1.692e-02 | lr=1.91e-04
+[Step 18000/125000] train_loss=1.145e-01 | val_loss=8.957e-02 | val_rel_l2=1.556e-02 | lr=1.90e-04
+[Step 19000/125000] train_loss=9.726e-02 | val_loss=8.916e-02 | val_rel_l2=1.537e-02 | lr=1.89e-04
+[Step 20000/125000] train_loss=9.042e-02 | val_loss=8.818e-02 | val_rel_l2=1.464e-02 | lr=1.88e-04
+[Step 21000/125000] train_loss=9.242e-02 | val_loss=8.761e-02 | val_rel_l2=1.420e-02 | lr=1.86e-04
+[Step 22000/125000] train_loss=9.393e-02 | val_loss=8.765e-02 | val_rel_l2=1.436e-02 | lr=1.85e-04
+[Step 23000/125000] train_loss=9.976e-02 | val_loss=8.705e-02 | val_rel_l2=1.397e-02 | lr=1.84e-04
+[Step 24000/125000] train_loss=1.161e-01 | val_loss=8.648e-02 | val_rel_l2=1.319e-02 | lr=1.82e-04
+[Step 25000/125000] train_loss=9.441e-02 | val_loss=8.590e-02 | val_rel_l2=1.307e-02 | lr=1.81e-04
+[Step 26000/125000] train_loss=1.083e-01 | val_loss=8.606e-02 | val_rel_l2=1.300e-02 | lr=1.80e-04
+[Step 27000/125000] train_loss=7.988e-02 | val_loss=8.542e-02 | val_rel_l2=1.266e-02 | lr=1.78e-04
+[Step 28000/125000] train_loss=1.084e-01 | val_loss=8.518e-02 | val_rel_l2=1.269e-02 | lr=1.76e-04
+[Step 29000/125000] train_loss=8.258e-02 | val_loss=8.504e-02 | val_rel_l2=1.271e-02 | lr=1.75e-04
+[Step 30000/125000] train_loss=9.932e-02 | val_loss=8.437e-02 | val_rel_l2=1.232e-02 | lr=1.73e-04
+[Step 31000/125000] train_loss=9.433e-02 | val_loss=8.411e-02 | val_rel_l2=1.204e-02 | lr=1.71e-04
+[Step 32000/125000] train_loss=1.170e-01 | val_loss=8.423e-02 | val_rel_l2=1.237e-02 | lr=1.70e-04
+[Step 33000/125000] train_loss=8.402e-02 | val_loss=8.356e-02 | val_rel_l2=1.189e-02 | lr=1.68e-04
+[Step 34000/125000] train_loss=9.704e-02 | val_loss=8.343e-02 | val_rel_l2=1.189e-02 | lr=1.66e-04
+[Step 35000/125000] train_loss=8.401e-02 | val_loss=8.322e-02 | val_rel_l2=1.156e-02 | lr=1.64e-04
+[Step 36000/125000] train_loss=9.506e-02 | val_loss=8.281e-02 | val_rel_l2=1.152e-02 | lr=1.62e-04
+[Step 37000/125000] train_loss=8.613e-02 | val_loss=8.260e-02 | val_rel_l2=1.145e-02 | lr=1.60e-04
+[Step 38000/125000] train_loss=7.908e-02 | val_loss=8.250e-02 | val_rel_l2=1.153e-02 | lr=1.58e-04
+[Step 39000/125000] train_loss=7.300e-02 | val_loss=8.202e-02 | val_rel_l2=1.108e-02 | lr=1.56e-04
+[Step 40000/125000] train_loss=8.643e-02 | val_loss=8.197e-02 | val_rel_l2=1.099e-02 | lr=1.54e-04
+[Step 41000/125000] train_loss=8.541e-02 | val_loss=8.171e-02 | val_rel_l2=1.095e-02 | lr=1.52e-04
+[Step 42000/125000] train_loss=9.351e-02 | val_loss=8.179e-02 | val_rel_l2=1.108e-02 | lr=1.50e-04
+[Step 43000/125000] train_loss=9.495e-02 | val_loss=8.171e-02 | val_rel_l2=1.114e-02 | lr=1.47e-04
+[Step 44000/125000] train_loss=9.231e-02 | val_loss=8.104e-02 | val_rel_l2=1.083e-02 | lr=1.45e-04
+[Step 45000/125000] train_loss=9.734e-02 | val_loss=8.095e-02 | val_rel_l2=1.084e-02 | lr=1.43e-04
+[Step 46000/125000] train_loss=7.141e-02 | val_loss=8.049e-02 | val_rel_l2=1.057e-02 | lr=1.41e-04
+[Step 47000/125000] train_loss=9.834e-02 | val_loss=8.007e-02 | val_rel_l2=1.031e-02 | lr=1.38e-04
+[Step 48000/125000] train_loss=8.210e-02 | val_loss=8.043e-02 | val_rel_l2=1.057e-02 | lr=1.36e-04
+[Step 49000/125000] train_loss=7.410e-02 | val_loss=7.975e-02 | val_rel_l2=1.027e-02 | lr=1.34e-04
+[Step 50000/125000] train_loss=7.118e-02 | val_loss=7.958e-02 | val_rel_l2=1.022e-02 | lr=1.31e-04
+[Step 51000/125000] train_loss=8.340e-02 | val_loss=7.898e-02 | val_rel_l2=1.003e-02 | lr=1.29e-04
+[Step 52000/125000] train_loss=9.404e-02 | val_loss=7.940e-02 | val_rel_l2=1.030e-02 | lr=1.26e-04
+[Step 53000/125000] train_loss=9.416e-02 | val_loss=7.881e-02 | val_rel_l2=9.922e-03 | lr=1.24e-04
+[Step 54000/125000] train_loss=9.993e-02 | val_loss=7.828e-02 | val_rel_l2=9.823e-03 | lr=1.22e-04
+[Step 55000/125000] train_loss=8.977e-02 | val_loss=7.822e-02 | val_rel_l2=9.929e-03 | lr=1.19e-04
+[Step 56000/125000] train_loss=8.428e-02 | val_loss=7.784e-02 | val_rel_l2=9.921e-03 | lr=1.17e-04
+[Step 57000/125000] train_loss=6.763e-02 | val_loss=7.723e-02 | val_rel_l2=9.690e-03 | lr=1.14e-04
+[Step 58000/125000] train_loss=9.305e-02 | val_loss=7.680e-02 | val_rel_l2=9.577e-03 | lr=1.12e-04
+[Step 59000/125000] train_loss=7.592e-02 | val_loss=7.617e-02 | val_rel_l2=9.281e-03 | lr=1.09e-04
+[Step 60000/125000] train_loss=9.547e-02 | val_loss=7.600e-02 | val_rel_l2=9.360e-03 | lr=1.07e-04
+[Step 61000/125000] train_loss=8.297e-02 | val_loss=7.502e-02 | val_rel_l2=9.190e-03 | lr=1.04e-04
+[Step 62000/125000] train_loss=9.215e-02 | val_loss=7.478e-02 | val_rel_l2=9.250e-03 | lr=1.02e-04
+[Step 63000/125000] train_loss=8.120e-02 | val_loss=7.368e-02 | val_rel_l2=8.800e-03 | lr=9.92e-05
+[Step 64000/125000] train_loss=8.491e-02 | val_loss=7.299e-02 | val_rel_l2=8.809e-03 | lr=9.67e-05
+[Step 65000/125000] train_loss=7.995e-02 | val_loss=7.200e-02 | val_rel_l2=8.660e-03 | lr=9.43e-05
+[Step 66000/125000] train_loss=8.215e-02 | val_loss=7.131e-02 | val_rel_l2=8.826e-03 | lr=9.18e-05
+[Step 67000/125000] train_loss=6.830e-02 | val_loss=7.011e-02 | val_rel_l2=8.493e-03 | lr=8.93e-05
+[Step 68000/125000] train_loss=5.710e-02 | val_loss=6.964e-02 | val_rel_l2=8.349e-03 | lr=8.68e-05
+[Step 69000/125000] train_loss=6.387e-02 | val_loss=6.854e-02 | val_rel_l2=8.366e-03 | lr=8.43e-05
+[Step 70000/125000] train_loss=6.960e-02 | val_loss=6.756e-02 | val_rel_l2=8.015e-03 | lr=8.19e-05
+[Step 71000/125000] train_loss=1.090e-01 | val_loss=6.602e-02 | val_rel_l2=7.698e-03 | lr=7.94e-05
+[Step 72000/125000] train_loss=4.657e-02 | val_loss=6.479e-02 | val_rel_l2=7.537e-03 | lr=7.70e-05
+[Step 73000/125000] train_loss=7.337e-02 | val_loss=6.368e-02 | val_rel_l2=7.498e-03 | lr=7.45e-05
+[Step 74000/125000] train_loss=7.097e-02 | val_loss=6.280e-02 | val_rel_l2=7.229e-03 | lr=7.21e-05
+[Step 75000/125000] train_loss=7.075e-02 | val_loss=6.124e-02 | val_rel_l2=6.926e-03 | lr=6.98e-05
+[Step 76000/125000] train_loss=6.177e-02 | val_loss=6.043e-02 | val_rel_l2=6.735e-03 | lr=6.74e-05
+[Step 77000/125000] train_loss=7.728e-02 | val_loss=5.925e-02 | val_rel_l2=6.623e-03 | lr=6.50e-05
+[Step 78000/125000] train_loss=5.257e-02 | val_loss=5.877e-02 | val_rel_l2=6.503e-03 | lr=6.27e-05
+[Step 79000/125000] train_loss=6.360e-02 | val_loss=5.723e-02 | val_rel_l2=6.126e-03 | lr=6.04e-05
+[Step 80000/125000] train_loss=6.490e-02 | val_loss=5.606e-02 | val_rel_l2=5.950e-03 | lr=5.81e-05
+[Step 81000/125000] train_loss=5.700e-02 | val_loss=5.581e-02 | val_rel_l2=5.891e-03 | lr=5.59e-05
+[Step 82000/125000] train_loss=4.321e-02 | val_loss=5.527e-02 | val_rel_l2=5.586e-03 | lr=5.37e-05
+[Step 83000/125000] train_loss=7.139e-02 | val_loss=5.423e-02 | val_rel_l2=5.444e-03 | lr=5.15e-05
+[Step 84000/125000] train_loss=6.928e-02 | val_loss=5.393e-02 | val_rel_l2=5.442e-03 | lr=4.93e-05
+[Step 85000/125000] train_loss=5.717e-02 | val_loss=5.252e-02 | val_rel_l2=5.098e-03 | lr=4.72e-05
+[Step 86000/125000] train_loss=5.521e-02 | val_loss=5.200e-02 | val_rel_l2=4.878e-03 | lr=4.51e-05
+[Step 87000/125000] train_loss=5.255e-02 | val_loss=5.166e-02 | val_rel_l2=4.706e-03 | lr=4.30e-05
+[Step 88000/125000] train_loss=6.974e-02 | val_loss=5.125e-02 | val_rel_l2=4.624e-03 | lr=4.10e-05
+[Step 89000/125000] train_loss=5.920e-02 | val_loss=5.069e-02 | val_rel_l2=4.466e-03 | lr=3.90e-05
+[Step 90000/125000] train_loss=5.862e-02 | val_loss=5.001e-02 | val_rel_l2=4.219e-03 | lr=3.71e-05
+[Step 91000/125000] train_loss=5.435e-02 | val_loss=4.965e-02 | val_rel_l2=4.167e-03 | lr=3.52e-05
+[Step 92000/125000] train_loss=5.793e-02 | val_loss=4.925e-02 | val_rel_l2=4.041e-03 | lr=3.33e-05
+[Step 93000/125000] train_loss=5.400e-02 | val_loss=4.856e-02 | val_rel_l2=3.895e-03 | lr=3.15e-05
+[Step 94000/125000] train_loss=6.187e-02 | val_loss=4.840e-02 | val_rel_l2=3.695e-03 | lr=2.97e-05
+[Step 95000/125000] train_loss=4.878e-02 | val_loss=4.793e-02 | val_rel_l2=3.512e-03 | lr=2.80e-05
+[Step 96000/125000] train_loss=6.168e-02 | val_loss=4.744e-02 | val_rel_l2=3.313e-03 | lr=2.63e-05
+[Step 97000/125000] train_loss=6.881e-02 | val_loss=4.704e-02 | val_rel_l2=3.207e-03 | lr=2.46e-05
+[Step 98000/125000] train_loss=4.255e-02 | val_loss=4.670e-02 | val_rel_l2=3.048e-03 | lr=2.30e-05
+[Step 99000/125000] train_loss=5.570e-02 | val_loss=4.653e-02 | val_rel_l2=2.978e-03 | lr=2.15e-05
+[Step 100000/125000] train_loss=5.019e-02 | val_loss=4.619e-02 | val_rel_l2=2.794e-03 | lr=2.00e-05
+[Step 101000/125000] train_loss=4.290e-02 | val_loss=4.586e-02 | val_rel_l2=2.710e-03 | lr=1.86e-05
+[Step 102000/125000] train_loss=4.205e-02 | val_loss=4.568e-02 | val_rel_l2=2.630e-03 | lr=1.72e-05
+[Step 103000/125000] train_loss=5.785e-02 | val_loss=4.541e-02 | val_rel_l2=2.503e-03 | lr=1.58e-05
+[Step 104000/125000] train_loss=5.334e-02 | val_loss=4.517e-02 | val_rel_l2=2.469e-03 | lr=1.45e-05
+[Step 105000/125000] train_loss=5.114e-02 | val_loss=4.497e-02 | val_rel_l2=2.365e-03 | lr=1.33e-05
+[Step 106000/125000] train_loss=3.617e-02 | val_loss=4.478e-02 | val_rel_l2=2.325e-03 | lr=1.21e-05
+[Step 107000/125000] train_loss=5.750e-02 | val_loss=4.461e-02 | val_rel_l2=2.225e-03 | lr=1.10e-05
+[Step 108000/125000] train_loss=7.544e-02 | val_loss=4.441e-02 | val_rel_l2=2.184e-03 | lr=9.94e-06
+[Step 109000/125000] train_loss=5.907e-02 | val_loss=4.425e-02 | val_rel_l2=2.093e-03 | lr=8.94e-06
+[Step 110000/125000] train_loss=3.759e-02 | val_loss=4.409e-02 | val_rel_l2=2.036e-03 | lr=7.99e-06
+[Step 111000/125000] train_loss=3.890e-02 | val_loss=4.397e-02 | val_rel_l2=2.005e-03 | lr=7.10e-06
+[Step 112000/125000] train_loss=4.213e-02 | val_loss=4.384e-02 | val_rel_l2=1.963e-03 | lr=6.26e-06
+[Step 113000/125000] train_loss=5.103e-02 | val_loss=4.371e-02 | val_rel_l2=1.903e-03 | lr=5.49e-06
+[Step 114000/125000] train_loss=3.871e-02 | val_loss=4.363e-02 | val_rel_l2=1.877e-03 | lr=4.78e-06
+[Step 115000/125000] train_loss=4.883e-02 | val_loss=4.351e-02 | val_rel_l2=1.844e-03 | lr=4.13e-06
+[Step 116000/125000] train_loss=4.884e-02 | val_loss=4.342e-02 | val_rel_l2=1.821e-03 | lr=3.53e-06
+[Step 117000/125000] train_loss=3.999e-02 | val_loss=4.334e-02 | val_rel_l2=1.791e-03 | lr=3.00e-06
+[Step 118000/125000] train_loss=3.969e-02 | val_loss=4.328e-02 | val_rel_l2=1.766e-03 | lr=2.54e-06
+[Step 119000/125000] train_loss=5.034e-02 | val_loss=4.322e-02 | val_rel_l2=1.750e-03 | lr=2.13e-06
+[Step 120000/125000] train_loss=4.262e-02 | val_loss=4.317e-02 | val_rel_l2=1.726e-03 | lr=1.78e-06
+[Step 121000/125000] train_loss=5.239e-02 | val_loss=4.312e-02 | val_rel_l2=1.715e-03 | lr=1.50e-06
+[Step 122000/125000] train_loss=4.484e-02 | val_loss=4.309e-02 | val_rel_l2=1.701e-03 | lr=1.28e-06
+[Step 123000/125000] train_loss=3.011e-02 | val_loss=4.306e-02 | val_rel_l2=1.689e-03 | lr=1.13e-06
+[Step 124000/125000] train_loss=4.485e-02 | val_loss=4.303e-02 | val_rel_l2=1.673e-03 | lr=1.03e-06
+[Step 125000/125000] train_loss=3.049e-02 | val_loss=4.301e-02 | val_rel_l2=1.668e-03 | lr=1.00e-06
+Training is complete.
+Evaluation is complete.
+Plots are saved.
+Checkpoint is saved.
+Done! Eval metrics: {'loss': 0.04266, 'mse': 0.0, 'rel_l2': 0.00166, 'max_abs_error': 0.04049, 'eval_time_s': 12.10553, 'ms_per_sample': 1.68132, 'rel_m_error': 0.00166}
+[2026-12-15 14:16:26] Completed exp/kuramoto/unet_refiner/config.yaml
