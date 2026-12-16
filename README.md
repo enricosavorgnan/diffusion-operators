@@ -36,18 +36,24 @@ $$
 \mathcal L(\theta, u, t) = \mathbb E_x\big[||u(t) - \hat u^1(t)||_2^2 \big] + \mathbb E_{k \sim U\{1,\dots, K\},\; \varepsilon_k \sim \mathcal N(0, 1)} \big[||\varepsilon_k - \text{NO}\big(u(t-\Delta t), u(t) + \sigma_k \varepsilon_k  , \mu, k \big) ||_2^2 \big]
 $$
 - The **v-prediction** approach instead treats the model as a Denoising Diffusion Probabilistic Model (DDPM) [^3]. In this case the loss reads as:
+
 $$
 \mathcal{L}(\theta, v) \;=\; \mathbb{E}_{k \sim \mathcal{U}\{0,\dots,K\},\; \varepsilon \sim \mathcal{N}(\mathbf{0}, I)} \big[||v_k \;-\; \text{NO} \big(y_k, u(t-\Delta t), \mu, k \big) ||_2^2\big]
 $$
+
 where:
-$$\begin{align}
+
+$$
+\begin{align}
 v_k &= \sqrt{a_s} \varepsilon_k - \sqrt{1-a_s} u(t) \\ 
 y_k &= \sqrt{a_s} u(t) + \sqrt{1-a_s} \varepsilon_k \\ 
 a_s &= \prod_{i=0}^s \alpha_i \approx 1-\sigma_k^2 \\ 
 \alpha_s &= 1-\beta_s \\ 
 \beta_s &= (\sigma^2_\min)^{(K-s)/K} \\ 
 s &= K-k
-\end{align}$$
+\end{align}
+$$
+
 Basically, this approach lets the model look at one "single" overall objective.  
 At $k=0$, $\beta_s = 1, \alpha_s = a_s = 0$, so $v_0 \equiv - u(t)$ and $y_0 = \varepsilon_0$; this implies that, in this case, $\hat u^0(t) = \varepsilon_0$, i.e., the starting candidate solution should be just pure noise instead of a line.   
 This approach trains more stable models and, for this reason, I have always used this choice in the experiments.
