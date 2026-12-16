@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Submit one SLURM job per (system, model) using exp/run_one.sbatch.
 # Usage:
-#   bash exp/submit_all.sh              # submit both burgers and kuramoto
+#   bash exp/submit_all.sh              # submit burgers, kuramoto, and kdv
+#   bash exp/submit_all.sh kdv          # submit only kdv
 #   bash exp/submit_all.sh kuramoto     # submit only kuramoto
 #   bash exp/submit_all.sh burgers      # submit only burgers
 
@@ -13,7 +14,7 @@ mkdir -p exp/logs
 if [ "$#" -gt 0 ]; then
     SYSTEMS=("$@")
 else
-    SYSTEMS=("burgers" "kuramoto")
+    SYSTEMS=("burgers" "kuramoto" "kdv")
 fi
 
 # ROM_MODELS=("rom" "nirom" "autoencoder_rom")
@@ -51,8 +52,8 @@ for sys in "${SYSTEMS[@]}"; do
     done
 
     # 2. Neural Operator & Refiner models (avoid concurrent cache write if dataset is missing)
-    if [ "${sys}" = "kuramoto" ]; then
-        no_data="exp/kuramoto/data/kuramoto_dataset_128.npz"
+    if [ "${sys}" = "kuramoto" ] || [ "${sys}" = "kdv" ]; then
+        no_data="exp/${sys}/data/${sys}_dataset_176.npz"
         no_dep=""
     else
         no_data="${base_data}"

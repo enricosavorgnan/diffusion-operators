@@ -1,0 +1,76 @@
+mode: train
+seed: 42
+device: cpu
+data:
+  load:
+    do_load: true
+    path: exp/kdv/data/kdv_dataset_176.npz
+  force_recompute: false
+  n_train: 128
+  n_val: 24
+  n_test: 24
+  train_t_final: 20.0
+  batch_size: 64
+  stride: 1
+  residual: true
+system:
+  name: KdvSystem
+  params:
+    seed: 42
+    n_samples: 176
+    dt: 0.01
+    t_final: 40.0
+    dtau: 0.2
+    warmup_steps: 0
+    zero_mean: true
+    delta_range:
+    - 0.8
+    - 1.2
+    initial_condition:
+      type: fourier
+      n_modes: 6
+    Spectral:
+      domain:
+      - 0.0
+      - 64.0
+      number_points: 256
+model:
+  name: UNet
+  refine: false
+  params:
+    in_channels: 1
+    out_channels: 1
+    number_system_params: 1
+    cond_encoding_size: 8
+    channels:
+    - 32
+    - 64
+    - 128
+    - 128
+    blocks_per_level: 2
+    do_periodic: true
+verification:
+  do: false
+  name: ball
+plot:
+  do: true
+  out_dir: exp/kdv/unet/fig
+  plots: all
+load:
+  path: exp/kdv/unet
+  checkpoint: unet.pt
+save:
+  do: true
+  path: exp/kdv/unet
+  checkpoint: unet.pt
+train:
+  device: cpu
+  number_epochs: 500
+  lr: 0.0003
+  lr_min: 1.0e-06
+  weight_decay: 1.0e-05
+  grad_clip: 1.0
+  loss: mse
+  eval_every: 1000
+  ema_decay: 0.995
+  restore_best: false

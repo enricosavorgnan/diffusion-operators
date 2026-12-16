@@ -1,0 +1,57 @@
+mode: train
+seed: 42
+device: cpu
+data:
+  load:
+    do_load: true
+    path: exp/kdv/data/kdv_dataset.npz
+  force_recompute: false
+  n_train: 24
+  n_val: 4
+  n_test: 4
+  batch_size: 32
+  stride: 1
+  residual: true
+system:
+  name: KdvSystem
+  params:
+    seed: 42
+    n_samples: 32
+    dt: 0.01
+    t_final: 20.0
+    dtau: 0.2
+    warmup_steps: 0
+    zero_mean: true
+    delta_range:
+    - 0.8
+    - 1.2
+    initial_condition:
+      type: fourier
+      n_modes: 6
+    Spectral:
+      domain:
+      - 0.0
+      - 64.0
+      number_points: 256
+model:
+  name: ROM
+  refine: false
+  params:
+    number_modes: 24
+    basis_mode: POD
+    deim_use: false
+    deim_modes: 0
+verification:
+  do: false
+  name: ball
+plot:
+  do: true
+  out_dir: exp/kdv/rom/fig
+  plots: all
+load:
+  path: exp/kdv/rom
+  checkpoint: rom.npz
+save:
+  do: true
+  path: exp/kdv/rom
+  checkpoint: rom.npz
