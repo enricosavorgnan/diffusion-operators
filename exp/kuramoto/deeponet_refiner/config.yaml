@@ -1,4 +1,4 @@
-mode: train
+mode: load
 seed: 42
 device: cpu
 data:
@@ -80,7 +80,7 @@ load:
   path: exp/kuramoto/deeponet_refiner
   checkpoint: deeponet_refiner.pt
 save:
-  do: true
+  do: false
   path: exp/kuramoto/deeponet_refiner
   checkpoint: deeponet_refiner.pt
 train:

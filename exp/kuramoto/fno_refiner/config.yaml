@@ -1,4 +1,4 @@
-mode: train
+mode: load
 seed: 42
 device: cpu
 data:
@@ -73,7 +73,7 @@ load:
   path: exp/kuramoto/fno_refiner
   checkpoint: fno_refiner.pt
 save:
-  do: true
+  do: false
   path: exp/kuramoto/fno_refiner
   checkpoint: fno_refiner.pt
 train:

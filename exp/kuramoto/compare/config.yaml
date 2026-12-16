@@ -6,9 +6,9 @@ data:
     do_load: true
     path: exp/kuramoto/data/kuramoto_dataset_176.npz
   force_recompute: false
-  n_train: 96
-  n_val: 16
-  n_test: 16
+  n_train: 128
+  n_val: 24
+  n_test: 24
   train_t_final: 50.0
   batch_size: 64
   stride: 1
@@ -17,7 +17,7 @@ system:
   name: KuramotoSystem
   params:
     seed: 42
-    n_samples: 128
+    n_samples: 176
     dt: 0.02
     t_final: 120.0
     dtau: 0.4

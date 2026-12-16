@@ -1,4 +1,4 @@
-mode: train
+mode: load
 seed: 42
 device: cpu
 data:
@@ -71,7 +71,7 @@ load:
   path: exp/kuramoto/unet_refiner
   checkpoint: unet_refiner.pt
 save:
-  do: true
+  do: false
   path: exp/kuramoto/unet_refiner
   checkpoint: unet_refiner.pt
 train:
