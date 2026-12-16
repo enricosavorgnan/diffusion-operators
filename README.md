@@ -19,9 +19,9 @@ Thus, I have implemented a sample-based trajectory Conformal Prediction scheme, 
 PDE-Refiner adopts a single $\text{NO}$ architecture for iteratively learning the PDE solution, over a given spatial (discretized) domain, at a given time $t$.  
 At the beginning, the $\text{NO}$ accepts in input four arguments:  
 1. The PDE solution at the previous time step: $u(t-\Delta t)$. During rollout, this means the previous PDE-Refiner solution, $\hat u(t-\Delta t)$, which can be arbitrarily wrong.
-2. The first candidate solution $\hat u^0(t) = \pmb{0}$
+2. The first candidate solution $\hat u^0(t) = 0$
 3. The iteration scalar index $k=0$, whose dimension is expanded using sinusoidal embeddings and a small MLP, and the resulting vector is then passed through a FiLM [^2] operation, linear with learned weights.
-4. The PDE parameters $\pmb \mu$.
+4. The PDE parameters $\mu$.
 
 The model thus outputs its second candidate solution $\hat u^1(t)$.
 Now the refinement procedure starts.  
@@ -31,14 +31,16 @@ For $K$ refinement steps:
 3. The noise $\hat \varepsilon_k$ is subtracted to $\tilde u^k(t)$ so to get the following candidate solution $\hat u^{k+1}(t)$.
 
 We can use two main different losses to train the $\text{NO}$. 
-- The **explicit** approach lets the model learn the initial MSE error between FOM solution and model's prediction ($k=0$), and the injected noise at the refinement steps $k > 0$:  
+- The **explicit** approach lets the model learn the initial MSE error between FOM solution and model's prediction ($k=0$), and the injected noise at the refinement steps $k > 0$:
+  
 $$
-\mathcal L(\theta, u, t) = \mathbb E_x\big[||u(t) - \hat u^1(t)||_2^2 \big] + \mathbb E_{k \sim U\{1,\dots, K\},\; \varepsilon_k \sim \mathcal N(0, 1)} \big[||\varepsilon_k - \text{NO}\big(u(t-\Delta t), u(t) + \sigma_k \varepsilon_k  , \mu, k \big) ||_2^2 \big]
+\mathcal L(\theta, u, t) = \mathbb E_x\big[||u(t) - \hat u^1(t)||_2^2 \big] + \mathbb E_{k \sim U\{1,\dots, K\}, \quad \varepsilon_k \sim \mathcal N(0, 1)} \big[||\varepsilon_k - \text{NO}\big(u(t-\Delta t), u(t) + \sigma_k \varepsilon_k  , \mu, k \big) ||_2^2 \big]
 $$
+
 - The **v-prediction** approach instead treats the model as a Denoising Diffusion Probabilistic Model (DDPM) [^3]. In this case the loss reads as:
 
 $$
-\mathcal{L}(\theta, v) \;=\; \mathbb{E}_{k \sim \mathcal{U}\{0,\dots,K\},\; \varepsilon \sim \mathcal{N}(\mathbf{0}, I)} \big[||v_k \;-\; \text{NO} \big(y_k, u(t-\Delta t), \mu, k \big) ||_2^2\big]
+\mathcal{L}(\theta, v) = \mathbb{E}_{k \sim \mathcal{U}\{0,\dots,K\}, \quad \varepsilon \sim \mathcal{N}(\mathbf{0}, I)} \big[||v_k - \text{NO} \big(y_k, u(t-\Delta t), \mu, k \big) ||_2^2\big]
 $$
 
 where:
@@ -74,12 +76,19 @@ Instead, we can use **sample-based trajectories** Conformal Prediction [^4].
 
 Basically, starting from a common initial condition $u(0) = u_0$ we compute $M$ trajectories over time $\{\hat u(t)_m\}_{m \in \{1,\dots,M\}}$.  
 Each $m$-th trajectory defines a ball $\mathcal B_m\big(\hat u(t)_m, r(t)\big)$, where $r(t)$ is calibrated using the conformal set, so that the overall Conformal Set reads as an union of those balls:
+
 $$
-\mathcal{C}(t) \;=\; \bigcup_{m=1}^{M} \mathcal B_m \big(\hat{u}_m(t),\; r(t)\big) \;=\; \left\{u: \min_{1 \le m \le M} \left\|u - \hat{u}_m(t)\right\|_\infty \le r(t)\right\}
+\mathcal{C}(t) = \bigcup_{m=1}^{M} \mathcal B_m \big(\hat{u}_m(t), r(t)\big) = \{u: \min_{1 \le m \le M} \left\|u - \hat{u}_m(t)\right\|_\infty \le r(t)\}
 $$
+
 At the end of the story, we get a guarantee in the form of:
-$$\mathbb{P}\!\left[\forall t \in \{1, \dots, T\},\;\; u_{\mathrm{FOM}}(t) \in \mathcal{C}_t(x_{\mathrm{test}})\right] \;\ge\; 1 - \alpha,$$
+
+$$
+\mathbb{P} \left[\forall t \in \{1, \dots, T\}, \quad u_{\mathrm{FOM}}(t) \in \mathcal{C}_t(x_{\mathrm{test}})\right] \ge 1 - \alpha,
+$$
+
 where:
+
 $$
 \begin{align}
 r(t) &= 
@@ -90,9 +99,10 @@ r(t) &=
 \hat{\sigma}^{\mathrm{rms}}(t) &= \sqrt{ \frac{1}{N_x} \sum_{n=1}^{N_x} \bigg[ \frac{1}{M} \sum_{m=1}^{M} \Big( \hat{u}_m^{(n)}(t) - \bar{u}^{(n)}(t)\Big)^2 \bigg]} \\
 \hat{q}_{1-\alpha} &= \begin{cases} S_{(k_\alpha)} & \text{if } k_\alpha \le n_{\mathrm{cal}}, \\ +\infty & \text{otherwise.} \end{cases} \\
 k_\alpha &= \left\lceil (n_{\mathrm{cal}} + 1)(1 - \alpha) \right\rceil \\ 
-S_i &= \max_{1 \le t \le T}\; \frac{\max_{1 \le n \le N_x} \min_{1 \le m \le M} \left|u_i^{(n)}(t) - \hat{u}^{(n)}_{i,m}(t)\right|}{\hat{\sigma}^{\mathrm{rms}}_i(t) + \varepsilon}
+S_i &= \max_{1 \le t \le T}\ \frac{\max_{1 \le n \le N_x} \min_{1 \le m \le M} \left|u_i^{(n)}(t) - \hat{u}^{(n)}_{i,m}(t)\right|}{\hat{\sigma}^{\mathrm{rms}}_i(t) + \varepsilon}
 \end{align} 
 $$
+
 Meaning: with probability at least $1 - \alpha$, at every time step $t = 1 \dots T$, at least one of the $M$ sampled trajectories stays within distance $r(t)$ of the true FOM solution.
 
 This radius is space-dependent, i.e., it should be $r(t,x)$, and can thus differ from point to point; this can be useful, e.g., if boundary conditions produce sudden peaks. 
@@ -107,9 +117,11 @@ Both Full-Order Models (FOMs) are integrated via a Pseudo-Spectral Integrating-F
 
 ### Kuramoto-Sivashinsky
 The 1D Kuramoto-Sivashinsky (KS) equation is a fourth-order nonlinear PDE presenting chaotic behaviour and instabilities:
+
 $$
 u_t + u u_x + u_{xx} + \nu u_{xxxx} = 0, \qquad u(0, t) = u(L, t).
 $$
+
 Its unique free parameter is the *viscosity* $\nu$, which in the project is sampled uniformly in $\nu \in [0.8, 1.2]$.   
 
 The initial condition is a random 10-mode periodic Fourier function, evolved through a $1000$-step warmup ($\Delta t = 0.02$) to reach the chaotic attractor, with zero-mean enforced. Snapshots are saved every $\Delta\tau = 0.4$; models are trained on $t \in [0, 50\,\text{s}]$ and rolled out autoregressively to $T = 120\,\text{s}$ ($300$ steps). This setup follows the paper implementation for most of the details. 
@@ -117,9 +129,11 @@ The initial condition is a random 10-mode periodic Fourier function, evolved thr
 
 ### Korteweg-de Vries
 The 1D Korteweg-de Vries (KdV) equation is a third-order nonlinear PDE modeling weakly nonlinear and dispersive waves:
+
 $$
 u_t + u u_x + \delta^2 u_{xxx} = 0, \qquad u(0, t) = u(L, t).
 $$
+
 Its free parameter is the dispersion coefficient $\delta$, sampled uniformly in $\delta \in [0.8, 1.2]$. Unlike the dissipative KS equation, KdV is **Hamiltonian and non-dissipative**.  
 The goal here is a bit different: KdV is simpler than KS, but requires to preserve the energy of the system, and its dispersive phase speeds without introducing artificial numerical dissipation.
 
