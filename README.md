@@ -105,7 +105,7 @@ $$
 
 Meaning: with probability at least $1 - \alpha$, at every time step $t = 1 \dots T$, at least one of the $M$ sampled trajectories stays within distance $r(t)$ of the true FOM solution.
 
-This radius is space-dependent, i.e., it should be $r(t,x)$, and can thus differ from point to point; this can be useful, e.g., if boundary conditions produce sudden peaks. 
+This radius can be space-dependent, i.e., it can read as $r(t,x)$, thus differing from point to point; this can be useful, e.g., if boundary conditions produce sudden peaks. 
 At the same time, this spatial dependency can heavily effect the amplitude of the conformal set, so I preferred apply a spatial normalization.
 
 
