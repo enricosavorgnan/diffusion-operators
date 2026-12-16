@@ -76,10 +76,12 @@ def compute_pointwise_scores(u_true: np.ndarray,
                              u_samples: np.ndarray,
                              eps: float = 1e-4) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """
-    Time-adaptive pointwise space-time Sample-Based nonconformity scores:
+    Time-adaptive pointwise space-time Sample-Based nonconformity scores using spatial-RMS
+    per-step normalization (eliminates single-node near-zero denominator spikes while
+    preserving exact simultaneous space-time coverage >= 1 - alpha):
         d_pt(i, x, t)     = min_{j=1..M} |u_i(x, t) - u_hat_i^(j)(x, t)|
-        sigma_pt(i, x, t) = std_{j=1..M}(u_hat_i^(j)(x, t))
-        S_i^pt            = max_{t=1..H, x} d_pt(i, x, t) / (sigma_pt(i, x, t) + eps).
+        sigma_rms(i, t)   = sqrt(mean_x Var_{j=1..M}(u_hat_i^(j)(x, t)))
+        S_i^pt            = max_{t=1..H, x} d_pt(i, x, t) / (sigma_rms(i, t) + eps).
 
     Args:
         u_true:    (N_traj, N_x, N_t)
@@ -89,7 +91,9 @@ def compute_pointwise_scores(u_true: np.ndarray,
     """
     u_true = np.asarray(u_true, dtype=np.float64)
     u_samples = np.asarray(u_samples, dtype=np.float64)
-    sigma_pt = np.std(u_samples, axis=1)                                        # (N_traj, N_x, N_t)
+    var_node = np.var(u_samples, axis=1)                                        # (N_traj, N_x, N_t)
+    sigma_rms = np.sqrt(np.mean(var_node, axis=1, keepdims=True))               # (N_traj, 1, N_t)
+    sigma_pt = np.broadcast_to(sigma_rms, u_true.shape).copy()                  # (N_traj, N_x, N_t)
     min_err_pt = np.min(np.abs(u_samples - u_true[:, None, :, :]), axis=1)      # (N_traj, N_x, N_t)
 
     # Exclude t = 0 (exact IC where error = 0 and spread = 0)
