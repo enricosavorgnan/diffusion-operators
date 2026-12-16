@@ -14,7 +14,7 @@ from src.models.gno import GraphNeuralOperator
 from src.models.refiner import PDERefiner
 from src.models.rom import AutoencoderROM, NIROM, QuadraticROM, ROM
 from src.models.unet import UNet
-from src.systems import AdvectionSystem, BurgersSystem, KuramotoSystem
+from src.systems import AdvectionSystem, BurgersSystem, KdvSystem, KuramotoSystem
 from src.train import evaluate, rollout, train
 from src.verify.ball import run_sample_conformal
 from src.vis import plot_all
@@ -23,6 +23,7 @@ SYSTEMS = {
     "AdvectionSystem": AdvectionSystem,
     "BurgersSystem": BurgersSystem,
     "KuramotoSystem": KuramotoSystem,
+    "KdvSystem": KdvSystem,
 }
 
 MODELS = {
@@ -154,6 +155,7 @@ def main(config: dict):
         deim_ops = getattr(model, "_deim_ops", None)
         u_true_plot = data_test["u"][0, :, ::stride]
         step_preds, sigmas = None, None
+        refiner_slice_idxs, refiner_slice_preds = None, None
         if getattr(model, "is_refiner", False) and u_true_plot.shape[-1] >= 2:
             model.eval()
             u_prev_t = torch.tensor(u_true_plot[:, -2], dtype=torch.float32, device=device).view(1, 1, -1)
@@ -166,6 +168,17 @@ def main(config: dict):
                 for p_k in inter
             ]
             sigmas = model.schedule.sigmas.detach().cpu().numpy()
+            # Intermediate refinement snapshots across time slices for plot 17
+            refiner_slice_idxs = np.unique(np.linspace(1, u_true_plot.shape[-1] - 1, 5, dtype=int))
+            refiner_slice_preds = []
+            u_src = u_pred if (u_pred is not None and u_pred.shape == u_true_plot.shape) else u_true_plot
+            for s_idx in refiner_slice_idxs:
+                u_prev_s = torch.tensor(u_src[:, s_idx - 1], dtype=torch.float32, device=device).view(1, 1, -1)
+                _, inter_s = model.predict_step(u_prev_s, cond_t, return_intermediates=True)
+                refiner_slice_preds.append([
+                    (u_src[:, s_idx - 1] + s_out * p_k[0, 0].cpu().numpy()) if residual else p_k[0, 0].cpu().numpy()
+                    for p_k in inter_s
+                ])
         plot_all(
             out_dir=config["plot"]["out_dir"],
             plots=config["plot"]["plots"],
@@ -187,6 +200,8 @@ def main(config: dict):
             uq_times=verify_results["uq_times"] if verify_results is not None else None,
             true_times=verify_results["true_times"] if verify_results is not None else None,
             verify_results=verify_results,
+            refiner_slice_idxs=refiner_slice_idxs,
+            refiner_slice_preds=refiner_slice_preds,
         )
         print("Plots are saved.", flush=True)
 
