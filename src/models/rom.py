@@ -69,7 +69,7 @@ class ROM:
 
     def _galerkin_projection(self):
         """Project linear operators: K_reduced and C_reduced, if C_reduced is independent of u."""
-        if isinstance(self.system, KuramotoSystem):
+        if isinstance(self.system, (KuramotoSystem, KdvSystem)):
             self.K_reduced = None
             self.C_reduced = None
             return
@@ -163,7 +163,7 @@ class ROM:
 
 
     def _compute_reduced_rhs(self, u: np.ndarray, peclet):
-        if isinstance(self.system, KuramotoSystem):
+        if isinstance(self.system, (KuramotoSystem, KdvSystem)):
             return self.V.T @ self.system.weak_rhs(self.V @ u, None, peclet)
         if self.deim_use:
             u_stencil = self._deim_ops["V_stencil"] @ u
