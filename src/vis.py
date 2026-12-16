@@ -560,13 +560,49 @@ def plot_16_conformal_tube(out_dir: Path, t, min_err_fn, fn_levels: dict, M=None
     return saved
 
 
+def plot_17_refiner_snapshots(out_dir: Path, x, t, u_true, slice_idxs: np.ndarray, slice_step_preds: list[list[np.ndarray]]) -> list[Path]:
+    """17: PDE-Refiner spatial profiles u(x, t_j) and log-scale |u - u_hat_k| across k = 0..K over time."""
+    n_panels = len(slice_idxs)
+    n_steps_k = len(slice_step_preds[0])
+    colors = plt.cm.Blues(np.linspace(0.35, 0.95, n_steps_k))
+
+    def _draw_slice(ax_u, ax_e, idx, step_preds_i, show_labels=False):
+        ax_u.plot(x, u_true[:, idx], color=PALETTE["charcoal"], ls="--", lw=1.7, zorder=5, label="FOM" if show_labels else None)
+        for k, (pred_k, col) in enumerate(zip(step_preds_i, colors)):
+            lbl = f"k={k}" if show_labels else None
+            ax_u.plot(x, pred_k, color=col, ls="-", lw=1.4, zorder=2.0 + 0.1 * k, label=lbl)
+            ax_e.semilogy(x, np.maximum(np.abs(u_true[:, idx] - pred_k), 1e-12), color=col, ls="-", lw=1.2, zorder=2.0 + 0.1 * k, label=lbl)
+
+    fig, axes = plt.subplots(2, n_panels, figsize=(3.4 * n_panels, 5.8), sharex=True, sharey="row", constrained_layout=True)
+    axes = np.atleast_2d(axes)
+    for i, (idx, sp_i) in enumerate(zip(slice_idxs, slice_step_preds)):
+        _draw_slice(axes[0, i], axes[1, i], idx, sp_i, show_labels=(i == 0))
+        axes[0, i].set(title=f"t={t[idx]:.2f}")
+        axes[1, i].set(xlabel="x")
+        if i == 0:
+            axes[0, i].set_ylabel("u(x, t)")
+            axes[1, i].set_ylabel("|u - u_hat_k|")
+    handles, labels = axes[0, 0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="outside upper center", ncol=min(len(labels), 6), frameon=False, fontsize=8.5)
+    saved = [_save(fig, out_dir, "17_refiner_snapshots.png")]
+
+    for i, (idx, sp_i) in enumerate(zip(slice_idxs, slice_step_preds)):
+        fig_s, (ax_u, ax_e) = plt.subplots(2, 1, figsize=(7.0, 5.4), sharex=True, constrained_layout=True)
+        _draw_slice(ax_u, ax_e, idx, sp_i, show_labels=True)
+        ax_u.set(title=f"Refiner Spatial Evolution (t={t[idx]:.2f})", ylabel="u(x, t)")
+        ax_u.legend(frameon=False, ncol=min(n_steps_k + 1, 5), fontsize=8.2)
+        ax_e.set(xlabel="x", ylabel="|u - u_hat_k|")
+        saved.append(_save(fig_s, out_dir, f"17{chr(ord('a') + i)}_refiner_t{i}.png"))
+    return saved
+
+
 def plot_all(out_dir: str | Path, plots="all", **ctx) -> list[Path]:
     """
-    Dispatch numbered plots (1..16) when `plots == "all"` or its integer ID is in `plots`.
+    Dispatch numbered plots (1..17) when `plots == "all"` or its integer ID is in `plots`.
     `u_pred` may be a single (nx, nt) array or a dict {model_name: (nx, nt)} for comparisons.
     """
     out = Path(out_dir)
-    selected = set(range(1, 17)) if plots == "all" else {int(i) for i in plots}
+    selected = set(range(1, 18)) if plots == "all" else {int(i) for i in plots}
     saved = []
 
     has_field = all(k in ctx and ctx[k] is not None for k in ("x", "t", "u_true", "u_pred"))
@@ -611,5 +647,9 @@ def plot_all(out_dir: str | Path, plots="all", **ctx) -> list[Path]:
             saved.extend(plot_16_conformal_tube(
                 out, vr["t"], vr["functional"]["min_err_test"], vr["functional"]["levels"], ctx.get("M")
             ))
+    if 17 in selected and all(ctx.get(k) is not None for k in ("x", "t", "u_true", "refiner_slice_idxs", "refiner_slice_preds")):
+        saved.extend(plot_17_refiner_snapshots(
+            out, ctx["x"], ctx["t"], ctx["u_true"], ctx["refiner_slice_idxs"], ctx["refiner_slice_preds"]
+        ))
 
     return saved
