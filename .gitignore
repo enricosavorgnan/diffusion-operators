@@ -1,7 +1,5 @@
 ./docs
-./agentexp/kuramoto/data/*.npz
-
+./course-code
 __pycache__/
-*.py[cod]
 exp/logs/*.out
 exp/logs/*.err
