@@ -1,0 +1,51 @@
+{
+  "method": "sample_conformal_ball",
+  "n_cal": 24,
+  "n_test": 24,
+  "n_samples": 16,
+  "eps": 0.0001,
+  "pointwise": {
+    "90%": {
+      "alpha": 0.1,
+      "target_coverage": 0.9,
+      "k_idx": 23,
+      "q_hat": 84.42803009440588,
+      "empirical_coverage": 0.9583333333333334,
+      "swap_coverage_mean": 0.9224999999999999,
+      "swap_coverage_std": 0.06641096796965594,
+      "mean_radius": 169.75176744908498
+    },
+    "95%": {
+      "alpha": 0.05,
+      "target_coverage": 0.95,
+      "k_idx": 24,
+      "q_hat": 91.78214880139184,
+      "empirical_coverage": 0.9583333333333334,
+      "swap_coverage_mean": 0.9625,
+      "swap_coverage_std": 0.044292274219727715,
+      "mean_radius": 184.5380256046447
+    }
+  },
+  "functional": {
+    "90%": {
+      "alpha": 0.1,
+      "target_coverage": 0.9,
+      "k_idx": 23,
+      "q_hat": 15.795004157788211,
+      "empirical_coverage": 0.9583333333333334,
+      "swap_coverage_mean": 0.9208333333333333,
+      "swap_coverage_std": 0.07034142923389222,
+      "mean_radius": 254.04957901371554
+    },
+    "95%": {
+      "alpha": 0.05,
+      "target_coverage": 0.95,
+      "k_idx": 24,
+      "q_hat": 17.799706450047495,
+      "empirical_coverage": 0.9583333333333334,
+      "swap_coverage_mean": 0.9629166666666668,
+      "swap_coverage_std": 0.04285594409699132,
+      "mean_radius": 286.29355744566664
+    }
+  }
+}
