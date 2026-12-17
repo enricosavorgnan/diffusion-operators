@@ -71,7 +71,7 @@ load:
   path: exp/kdv/unet_refiner
   checkpoint: unet_refiner.pt
 save:
-  do: false
+  do: true
   path: exp/kdv/unet_refiner
   checkpoint: unet_refiner.pt
 train:

@@ -80,7 +80,7 @@ load:
   path: exp/kdv/deeponet_refiner
   checkpoint: deeponet_refiner.pt
 save:
-  do: false
+  do: true
   path: exp/kdv/deeponet_refiner
   checkpoint: deeponet_refiner.pt
 train:
